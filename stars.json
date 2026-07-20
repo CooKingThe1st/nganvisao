@@ -1,17 +1,6 @@
 {
   "stars": [
     {
-      "id": "EPIC231001110",
-      "name": "Van Minh Duong",
-      "catalog": "EPIC 231001110",
-      "ra": 256.4858,
-      "dec": -25.44416,
-      "mag": 12.0,
-      "color": "#4af3ff",
-      "isAdopted": true,
-      "dedication": "Adopted by Van Minh Duong. Supporting astronomy research."
-    },
-    {
       "id": "sirius",
       "name": "Sirius",
       "catalog": "Alpha Canis Majoris",
