@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+
+<!--
+Design based on Free CSS Templates
+http://www.freecsstemplates.org
+Released for free under a Creative Commons Attribution 2.5 License
+-->
+
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <meta http-equiv="content-type" content="text/html;charset=UTF-8" />
+  <title>View in Google Sky - Nonprofit Adopt a Star</title>
+  <link rel="stylesheet" media="screen" href="/stylesheets/scaffold.css" />
+  <meta name="description" content="Buy neighboring stars for friends and family, and share your star on social media. All stars were observed by NASA space telescopes in a search for planets." />
+  <meta property="og:url" content="https://nonprofit.adoptastar.org/stars/231001110" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nonprofit Adopt a Star - View in Google Sky" />
+  <meta property="og:description" content="the unique gift that supports astronomy research" />
+  <meta property="og:image" content="https://nonprofit.adoptastar.org/dedication.jpg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Google Tag Manager -->
+  <noscript><iframe src="//www.googletagmanager.com/ns.html?id=GTM-PD2G86" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='//www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-PD2G86');</script>
+  <!-- End Google Tag Manager --> 
+</head>
+<body onload="initialize()">
+<div id="fb-root"></div>
+<div id="content">
+  
+  
+<script>(function(d, s, id) {
+  var js, fjs = d.getElementsByTagName(s)[0];
+  if (d.getElementById(id)) return;
+  js = d.createElement(s); js.id = id;
+  js.src = "https://connect.facebook.net/en_US/sdk.js#xfbml=1&version=v19.0";
+  fjs.parentNode.insertBefore(js, fjs);
+}(document, 'script', 'facebook-jssdk'));</script>
+
+<script src="https://maps.google.com/maps/api/js?key=AIzaSyDQjPoLstaadu7f7MxVfWrx85W3-w8rt2U" type="text/javascript"></script>
+
+  <script type="text/javascript"> 
+    var mapTypes = {};
+    mapTypes['sky'] = {
+      getTileUrl: function(coord, zoom) {
+        return getHorizontallyRepeatingTileUrl(coord, zoom, function(coord, zoom) {
+          return "https://mw1.google.com/mw-planetary/sky/skytiles_v1/" +
+                 coord.x + "_" + coord.y + '_' + zoom + '.jpg';
+ 
+        });
+      },
+      tileSize: new google.maps.Size(256, 256),
+      isPng: false,
+      maxZoom: 13,
+      radius: 57.2957763671875,
+      name: 'Sky',
+      credit: 'Image Credit: SDSS, DSS Consortium, NASA/ESA/STScI'
+    };
+
+    function getHorizontallyRepeatingTileUrl(coord, zoom, urlfunc) {
+      var y = coord.y;
+      var x = coord.x;
+ 
+      var tileRange = 1 << zoom;
+ 
+      if (y < 0 || y >= tileRange) {
+        return null;
+      }
+ 
+      if (x < 0 || x >= tileRange) {
+        x = (x % tileRange + tileRange) % tileRange;
+      }
+ 
+      return urlfunc({x:x,y:y}, zoom)
+    }
+ 
+    var map;
+    var markers = [];
+    var mapTypeIds = [];
+    var infowindow = new google.maps.InfoWindow();
+ 
+    var creditNode = document.createElement('div');
+    creditNode.id = 'credit-control';
+    creditNode.style.fontSize = '11px';
+    creditNode.style.fontFamily = 'Arial, sans-serif';
+    creditNode.style.margin = '0 2px 2px 0';
+    creditNode.style.whitespace = 'nowrap';
+    creditNode.index = 0;
+ 
+    function setCredit(credit) {
+      creditNode.innerHTML = credit + ' -';
+    }
+
+    function initialize() {
+ 
+      // push all mapType keys in to a mapTypeId array to set in the mapTypeControlOptions
+      for (var key in mapTypes) {
+        mapTypeIds.push(key);
+      }
+
+      var starLatLng = {lat: -25.444166666666668, lng: -76.48583333333335}; 
+
+      var mapOptions = {
+        zoom: 11,
+        center: starLatLng,
+	disableDefaultUI: true,
+        zoomControl: true
+      };
+      map = new google.maps.Map(document.getElementById("map2"), mapOptions);
+
+      // start with the sky map type
+      map.setMapTypeId('sky');
+
+      var fovLayer = new google.maps.KmlLayer({
+	url: 'http://whitedwarf.org/palebluedot/kfov.kml',
+        map: map,
+	preserveViewport: true
+      });
+
+      map.controls[google.maps.ControlPosition.BOTTOM_RIGHT].push(creditNode);
+      for (key in mapTypes) {
+        map.mapTypes.set(key, new google.maps.ImageMapType(mapTypes[key]));
+      }
+      google.maps.event.addListener(map, 'maptypeid_changed', function() {
+        setCredit(mapTypes[map.getMapTypeId()].credit);
+      });
+
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230977569" style="color:blue">EPIC 230977569</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230977569"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.580833333333334, lng: -76.87791666666669};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230982901" style="color:blue">EPIC 230982901</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230982901"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.550833333333333, lng: -76.54624999999999};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230984713" style="color:blue">EPIC 230984713</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230984713"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.540277777777778, lng: -76.59583333333336};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230985080" style="color:blue">EPIC 230985080</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230985080"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.53805555555556, lng: -76.70583333333332};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230988271" style="color:blue">EPIC 230988271</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230988271"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.51972222222222, lng: -76.20125000000002};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230990292" style="color:blue">EPIC 230990292</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230990292"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.508055555555554, lng: -76.4083333333333};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "Antero Saari";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230990310" style="color:blue">EPIC 230990310</a></td></tr></table>'+
+      '<table><tr><td><b>Adopted&nbsp;for: </b> '+ adoptedby +'</td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.508055555555554, lng: -76.19416666666666};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230991406" style="color:blue">EPIC 230991406</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230991406"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.501666666666665, lng: -76.16750000000002};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230992013" style="color:blue">EPIC 230992013</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230992013"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.498333333333335, lng: -76.42624999999998};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230993015" style="color:blue">EPIC 230993015</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230993015"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.4925, lng: -76.31583333333333};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "Lydia DeJesus";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230995585" style="color:blue">EPIC 230995585</a></td></tr></table>'+
+      '<table><tr><td><b>Adopted&nbsp;for: </b> '+ adoptedby +'</td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.4775, lng: -76.34375};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230995721" style="color:blue">EPIC 230995721</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230995721"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.476388888888888, lng: -76.86083333333335};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/230997200" style="color:blue">EPIC 230997200</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="230997200"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.467499999999998, lng: -76.24666666666667};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231000971" style="color:blue">EPIC 231000971</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231000971"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.445, lng: -76.54958333333337};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "Van Minh Duong";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231001110" style="color:blue">EPIC 231001110</a></td></tr></table>'+
+      '<table><tr><td><b>Adopted&nbsp;for: </b> '+ adoptedby +'</td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+      var iconString = 'https://maps.google.com/mapfiles/kml/paddle/ylw-stars_maps.png';
+
+      var starLatLng = {lat: -25.444166666666668, lng: -76.48583333333335};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231001801" style="color:blue">EPIC 231001801</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231001801"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.44, lng: -76.91500000000002};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231004601" style="color:blue">EPIC 231004601</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231004601"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.423333333333336, lng: -76.18333333333328};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231005716" style="color:blue">EPIC 231005716</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231005716"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.41638888888889, lng: -76.27958333333328};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231011200" style="color:blue">EPIC 231011200</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231011200"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.384166666666665, lng: -76.84291666666667};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231012520" style="color:blue">EPIC 231012520</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231012520"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.37611111111111, lng: -76.47333333333336};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231012660" style="color:blue">EPIC 231012660</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231012660"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.37527777777778, lng: -76.34458333333333};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231015623" style="color:blue">EPIC 231015623</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231015623"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.3575, lng: -76.49166666666667};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231016723" style="color:blue">EPIC 231016723</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231016723"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.35138888888889, lng: -76.17958333333331};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "Maria 40";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231018340" style="color:blue">EPIC 231018340</a></td></tr></table>'+
+      '<table><tr><td><b>Adopted&nbsp;for: </b> '+ adoptedby +'</td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.341666666666665, lng: -76.50458333333336};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231019988" style="color:blue">EPIC 231019988</a></td></tr></table>'+
+      '<table><tr><td><form onsubmit="if(this.querySelector(&#39;input[type=text]&#39;).value==&#39;Name for Certificate&#39;){alert(&#39;Please enter a name for the star certificate&#39;);event.preventDefault();}else{this.querySelector(&#39;input[type=text]&#39;).value=this.querySelector(&#39;input[type=text]&#39;).value.trim();this.querySelector(&#39;button[type=submit]&#39;).style.pointerEvents=&#39;none&#39;;}" action="https://adoptastar.org/cart/" method="post" target="cart"><input type="hidden" name="addon-2740-0" value="231019988"><input type="text" name="addon-2740-1" value="Name for Certificate" onblur="if(!this.value)this.value=&#39;Name for Certificate&#39;;" onfocus="if(this.value==&#39;Name for Certificate&#39;)this.value=&#39;&#39;;" oninput="if(/[<>\/\*]/.test(this.value)){alert(&#39;The following characters cannot be used: < > / *&#39;);this.value=this.value.replace(/[<>\/\*]+/g,&#39;&#39;);}" style="color:#333" size="20" maxlength="30">&nbsp;<button type="submit" name="add-to-cart" value="2740" style="cursor:pointer">Add to Cart</button></form></td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.331666666666667, lng: -76.35583333333335};
+      addMarker(starLatLng, iconString, contentString);
+
+      adoptedby = "Lindsay Ralph";
+      adoptedby.sub('"', '\\\\"');
+      adoptedby.sub("'", "\\\\'");
+
+      var contentString = '<table><tr><td><b>Target star:</b> <a href="https://nonprofit.adoptastar.org/stars/231022389" style="color:blue">EPIC 231022389</a></td></tr></table>'+
+      '<table><tr><td><b>Adopted&nbsp;for: </b> '+ adoptedby +'</td></tr></table>';
+      var iconString = 'https://maps.google.com/mapfiles/ms/icons/yellow.png';
+
+      var starLatLng = {lat: -25.31722222222222, lng: -76.25333333333333};
+      addMarker(starLatLng, iconString, contentString);
+
+    }
+
+    function addMarker(location, iconString, contentString) {
+      var marker = new google.maps.Marker({
+        icon: iconString,
+        position: location,
+        map: map
+      });
+      markers.push(marker);
+
+      marker.addListener('click', function() {
+        infowindow.close();
+        infowindow.setContent(contentString);
+        infowindow.open(map, marker);
+      });
+
+    }
+
+    function setMapOnAll(map) {
+      for (var i = 0; i < markers.length; i++) {
+        markers[i].setMap(map);
+      }
+    }
+
+    function showMarkers() {
+      setMapOnAll(map);
+    }
+
+    function clearMarkers() {
+      setMapOnAll(null);
+    }
+
+    </script>
+
+<div id="content">
+
+<div id="gsky">
+
+  <table><tr valign="top"><td><div class="fb-share-button" data-href="https://nonprofit.adoptastar.org/stars/231001110" data-layout="button"></div><script>window.addEventListener("load", () => window.FB && FB.XFBML.parse());</script></td><td><a href="https://twitter.com/share" class="twitter-share-button" data-via="adoptastar">Tweet</a><script>!function(d,s,id){var js,fjs=d.getElementsByTagName(s)[0],p=/^http:/.test(d.location)?'http':'https';if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src=p+'://platform.twitter.com/widgets.js';fjs.parentNode.insertBefore(js,fjs);}}(document, 'script', 'twitter-wjs');</script></td></tr></table><p>
+  <table><tr><td>
+  <b>Target star:</b>
+  EPIC 231001110
+  </td></tr></table>
+  <table><tr><td>
+    <b>Adopted&nbsp;for: </b>
+    <a href="https://cert.adoptastar.org/231001110.pdf" title="view certificate" target="_cert">Van Minh Duong</a>
+  </td></tr></table>
+
+</p>
+
+<a name="map"></a>
+
+<table width="100%"><tr><td><a href="javascript:initialize()" title="recenter">MAP</a> | <a href="https://aladin.cds.unistra.fr/AladinLite/?target=17%205%2056.6-25%2026%2039&fov=0.75&survey=P%2FDSS2%2Fcolor" title="more images" target="_sky">SKY</a></td><td align="right">icons: <a href="javascript:showMarkers();" title="show icons">show</a> | <a href="javascript:clearMarkers();" title="hide icons">hide</a></td></tr></table>
+
+<div id='map_container' style='border: 1px solid silver; width: 100%;'>
+  <div id="map2" style="display: block; height:100%; width:100%; color: #000000"></div>
+</div>
+
+<table width="100%"><tr>
+<td><b>Constellation:</b>
+<a href="https://iauarchive.eso.org/static/public/constellations/gif/OPH.gif" title="sky map" target="_map">Ophiuchus</a>
+
+</td><td align="right">
+  [<a href="https://simbad.u-strasbg.fr/simbad/sim-coo?Coord=17+5+56.6+-25+26+39&CooFrame=FK5&CooEpoch=2000&CooEqui=2000&CooDefinedFrames=none&Radius=10&Radius.unit=arcsec&submit=submit+query" title="more info" target="_simbad">17h5m56.6s, -25°26'39"</a>]
+</td></tr></table>
+
+<br>
+<table style="border-width: 0px"><tr><td style="border-width: 0px">
+
+<b><a href="https://adoptastar.org" target="_adopt">Adopt a star</a> and support science!</b>
+</td></tr></table>
+
+</div>
+
+</div>
+
+<script>
+
+	function stripChars(event) {
+		if ( /[<>\/\*]/.test( event.target.value ) ) {
+			alert('The following characters cannot be used: < > / *');
+			event.target.value = event.target.value.replace(/[<>\/\*]+/g, '');
+		}
+	}
+	function monitorChars(elements) {
+		elements.forEach( function(input) {
+			input.onblur = function(event) {
+				if ( ! event.target.value ) {
+					event.target.value = 'Name for Certificate';
+				}
+			}
+			input.onfocus = function(event) {
+				if ( event.target.value == 'Name for Certificate' ) {
+					event.target.value = '';
+				}
+			}
+			input.addEventListener( 'input', stripChars );
+			input.addEventListener( 'change', stripChars );
+			input.addEventListener( 'paste', stripChars );
+		});
+	}
+	function validateForms(forms) {
+		forms.forEach( function(form) {
+			form.addEventListener( 'submit', event => {
+				var nameInput = form.querySelector('input.adopted_name');
+				if ( nameInput.value == 'Name for Certificate' ) {
+					alert("Please enter a name for the star certificate");
+					event.preventDefault();
+				} else {
+					nameInput.value = nameInput.value.trim();
+					form.querySelector('button[type="submit"]').style.pointerEvents = "none";
+				}
+			});
+		});
+	}
+
+	var nameInputs = document.querySelectorAll('input.adopted_name');
+	monitorChars(nameInputs);
+	var adoptionForms = document.querySelectorAll('form.adopt');
+	validateForms(adoptionForms);
+	
+	var myIframe = document.querySelector('#map_container iframe');
+	myIframe.addEventListener('load', function() {
+		
+		var iframeNameInputs = this.contentWindow.document.querySelectorAll('input.adopted_name');
+		monitorChars(iframeNameInputs);
+		var iframeAdoptionForms = this.contentWindow.document.querySelectorAll('form.adopt');
+		validateForms(iframeAdoptionForms);
+		
+	});
+
+</script>
+
+
+</body>
+</html>

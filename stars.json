@@ -1,0 +1,458 @@
+{
+  "stars": [
+    {
+      "id": "EPIC231001110",
+      "name": "Van Minh Duong",
+      "catalog": "EPIC 231001110",
+      "ra": 256.4858,
+      "dec": -25.44416,
+      "mag": 12.0,
+      "color": "#4af3ff",
+      "isAdopted": true,
+      "dedication": "Adopted by Van Minh Duong. Supporting astronomy research."
+    },
+    {
+      "id": "sirius",
+      "name": "Sirius",
+      "catalog": "Alpha Canis Majoris",
+      "ra": 101.287,
+      "dec": -16.716,
+      "mag": -1.46,
+      "color": "#d9e8ff"
+    },
+    {
+      "id": "canopus",
+      "name": "Canopus",
+      "catalog": "Alpha Carinae",
+      "ra": 95.987,
+      "dec": -52.695,
+      "mag": -0.74,
+      "color": "#ffffff"
+    },
+    {
+      "id": "arcturus",
+      "name": "Arcturus",
+      "catalog": "Alpha Boötis",
+      "ra": 213.915,
+      "dec": 19.182,
+      "mag": -0.05,
+      "color": "#ffddc4"
+    },
+    {
+      "id": "vega",
+      "name": "Vega",
+      "catalog": "Alpha Lyrae",
+      "ra": 279.234,
+      "dec": 38.783,
+      "mag": 0.03,
+      "color": "#e3f0ff"
+    },
+    {
+      "id": "capella",
+      "name": "Capella",
+      "catalog": "Alpha Aurigae",
+      "ra": 79.172,
+      "dec": 45.997,
+      "mag": 0.08,
+      "color": "#fff2cc"
+    },
+    {
+      "id": "rigel",
+      "name": "Rigel",
+      "catalog": "Beta Orionis",
+      "ra": 78.634,
+      "dec": -8.201,
+      "mag": 0.13,
+      "color": "#bbddff"
+    },
+    {
+      "id": "procyon",
+      "name": "Procyon",
+      "catalog": "Alpha Canis Minoris",
+      "ra": 114.825,
+      "dec": 5.224,
+      "mag": 0.34,
+      "color": "#fffae8"
+    },
+    {
+      "id": "betelgeuse",
+      "name": "Betelgeuse",
+      "catalog": "Alpha Orionis",
+      "ra": 88.792,
+      "dec": 7.407,
+      "mag": 0.42,
+      "color": "#ffb288"
+    },
+    {
+      "id": "altair",
+      "name": "Altair",
+      "catalog": "Alpha Aquilae",
+      "ra": 297.695,
+      "dec": 8.868,
+      "mag": 0.76,
+      "color": "#ffffff"
+    },
+    {
+      "id": "aldebaran",
+      "name": "Aldebaran",
+      "catalog": "Alpha Tauri",
+      "ra": 68.98,
+      "dec": 16.509,
+      "mag": 0.85,
+      "color": "#ffd2a1"
+    },
+    {
+      "id": "spica",
+      "name": "Spica",
+      "catalog": "Alpha Virginis",
+      "ra": 201.298,
+      "dec": -11.161,
+      "mag": 0.98,
+      "color": "#d6e5ff"
+    },
+    {
+      "id": "antares",
+      "name": "Antares",
+      "catalog": "Alpha Scorpii",
+      "ra": 247.351,
+      "dec": -26.432,
+      "mag": 1.06,
+      "color": "#ffa77c"
+    },
+    {
+      "id": "pollux",
+      "name": "Pollux",
+      "catalog": "Beta Geminorum",
+      "ra": 116.328,
+      "dec": 28.026,
+      "mag": 1.14,
+      "color": "#fff2cc"
+    },
+    {
+      "id": "fomalhaut",
+      "name": "Fomalhaut",
+      "catalog": "Alpha Piscis Austrini",
+      "ra": 344.412,
+      "dec": -29.622,
+      "mag": 1.16,
+      "color": "#e8f2ff"
+    },
+    {
+      "id": "deneb",
+      "name": "Deneb",
+      "catalog": "Alpha Cygni",
+      "ra": 310.357,
+      "dec": 45.28,
+      "mag": 1.25,
+      "color": "#e3f0ff"
+    },
+    {
+      "id": "polaris",
+      "name": "Polaris",
+      "catalog": "Alpha Ursae Minoris",
+      "ra": 37.954,
+      "dec": 89.264,
+      "mag": 1.97,
+      "color": "#fffffc"
+    },
+    {
+      "id": "bellatrix",
+      "name": "Bellatrix",
+      "catalog": "Gamma Orionis",
+      "ra": 81.282,
+      "dec": 6.349,
+      "mag": 1.64,
+      "color": "#ccddee"
+    },
+    {
+      "id": "alnilam",
+      "name": "Alnilam",
+      "catalog": "Epsilon Orionis",
+      "ra": 84.053,
+      "dec": -1.201,
+      "mag": 1.69,
+      "color": "#ccddee"
+    },
+    {
+      "id": "alnitak",
+      "name": "Alnitak",
+      "catalog": "Zeta Orionis",
+      "ra": 85.189,
+      "dec": -1.943,
+      "mag": 1.74,
+      "color": "#ccddee"
+    },
+    {
+      "id": "mintaka",
+      "name": "Mintaka",
+      "catalog": "Delta Orionis",
+      "ra": 83.001,
+      "dec": -0.301,
+      "mag": 2.23,
+      "color": "#ccddee"
+    },
+    {
+      "id": "saiph",
+      "name": "Saiph",
+      "catalog": "Kappa Orionis",
+      "ra": 86.939,
+      "dec": -9.672,
+      "mag": 2.06,
+      "color": "#ccddee"
+    },
+    {
+      "id": "dubhe",
+      "name": "Dubhe",
+      "catalog": "Alpha Ursae Majoris",
+      "ra": 165.93,
+      "dec": 61.75,
+      "mag": 1.79,
+      "color": "#ffd2a1"
+    },
+    {
+      "id": "merak",
+      "name": "Merak",
+      "catalog": "Beta Ursae Majoris",
+      "ra": 165.46,
+      "dec": 56.38,
+      "mag": 2.34,
+      "color": "#ffffff"
+    },
+    {
+      "id": "phecda",
+      "name": "Phecda",
+      "catalog": "Gamma Ursae Majoris",
+      "ra": 178.46,
+      "dec": 53.69,
+      "mag": 2.41,
+      "color": "#ffffff"
+    },
+    {
+      "id": "megrez",
+      "name": "Megrez",
+      "catalog": "Delta Ursae Majoris",
+      "ra": 183.04,
+      "dec": 57.03,
+      "mag": 3.32,
+      "color": "#ffffff"
+    },
+    {
+      "id": "alioth",
+      "name": "Alioth",
+      "catalog": "Epsilon Ursae Majoris",
+      "ra": 193.55,
+      "dec": 55.96,
+      "mag": 1.76,
+      "color": "#ffffff"
+    },
+    {
+      "id": "mizar",
+      "name": "Mizar",
+      "catalog": "Zeta Ursae Majoris",
+      "ra": 200.98,
+      "dec": 54.92,
+      "mag": 2.23,
+      "color": "#ffffff"
+    },
+    {
+      "id": "alkaid",
+      "name": "Alkaid",
+      "catalog": "Eta Ursae Majoris",
+      "ra": 206.88,
+      "dec": 49.31,
+      "mag": 1.85,
+      "color": "#ffffff"
+    },
+    {
+      "id": "segin",
+      "name": "Segin",
+      "catalog": "Epsilon Cassiopeiae",
+      "ra": 27.26,
+      "dec": 63.67,
+      "mag": 3.35,
+      "color": "#bbddff"
+    },
+    {
+      "id": "ruchbah",
+      "name": "Ruchbah",
+      "catalog": "Delta Cassiopeiae",
+      "ra": 20.25,
+      "dec": 60.23,
+      "mag": 2.66,
+      "color": "#ffffff"
+    },
+    {
+      "id": "gammacas",
+      "name": "Gamma Cas",
+      "catalog": "Gamma Cassiopeiae",
+      "ra": 14.18,
+      "dec": 60.72,
+      "mag": 2.15,
+      "color": "#bbddff"
+    },
+    {
+      "id": "schedar",
+      "name": "Schedar",
+      "catalog": "Alpha Cassiopeiae",
+      "ra": 10.13,
+      "dec": 56.54,
+      "mag": 2.24,
+      "color": "#ffd2a1"
+    },
+    {
+      "id": "caph",
+      "name": "Caph",
+      "catalog": "Beta Cassiopeiae",
+      "ra": 2.30,
+      "dec": 59.15,
+      "mag": 2.28,
+      "color": "#ffffff"
+    },
+    {
+      "id": "acrux",
+      "name": "Acrux",
+      "catalog": "Alpha Crucis",
+      "ra": 186.65,
+      "dec": -63.10,
+      "mag": 0.77,
+      "color": "#bbddff"
+    },
+    {
+      "id": "mimosa",
+      "name": "Mimosa",
+      "catalog": "Beta Crucis",
+      "ra": 191.93,
+      "dec": -59.68,
+      "mag": 1.25,
+      "color": "#bbddff"
+    },
+    {
+      "id": "gacrux",
+      "name": "Gacrux",
+      "catalog": "Gamma Crucis",
+      "ra": 187.79,
+      "dec": -57.11,
+      "mag": 1.59,
+      "color": "#ffb288"
+    },
+    {
+      "id": "imai",
+      "name": "Imai",
+      "catalog": "Delta Crucis",
+      "ra": 182.20,
+      "dec": -58.75,
+      "mag": 2.79,
+      "color": "#bbddff"
+    }
+  ],
+  "constellations": [
+    {
+      "id": "orion",
+      "name": "Orion",
+      "connections": [
+        [
+          "betelgeuse",
+          "bellatrix"
+        ],
+        [
+          "bellatrix",
+          "mintaka"
+        ],
+        [
+          "mintaka",
+          "alnilam"
+        ],
+        [
+          "alnilam",
+          "alnitak"
+        ],
+        [
+          "alnitak",
+          "saiph"
+        ],
+        [
+          "saiph",
+          "rigel"
+        ],
+        [
+          "rigel",
+          "mintaka"
+        ],
+        [
+          "betelgeuse",
+          "alnitak"
+        ]
+      ]
+    },
+    {
+      "id": "ursamajor",
+      "name": "Ursa Major",
+      "connections": [
+        [
+          "dubhe",
+          "merak"
+        ],
+        [
+          "merak",
+          "phecda"
+        ],
+        [
+          "phecda",
+          "megrez"
+        ],
+        [
+          "megrez",
+          "alioth"
+        ],
+        [
+          "alioth",
+          "mizar"
+        ],
+        [
+          "mizar",
+          "alkaid"
+        ],
+        [
+          "megrez",
+          "dubhe"
+        ]
+      ]
+    },
+    {
+      "id": "cassiopeia",
+      "name": "Cassiopeia",
+      "connections": [
+        [
+          "segin",
+          "ruchbah"
+        ],
+        [
+          "ruchbah",
+          "gammacas"
+        ],
+        [
+          "gammacas",
+          "schedar"
+        ],
+        [
+          "schedar",
+          "caph"
+        ]
+      ]
+    },
+    {
+      "id": "crux",
+      "name": "Southern Cross",
+      "connections": [
+        [
+          "acrux",
+          "gacrux"
+        ],
+        [
+          "mimosa",
+          "imai"
+        ]
+      ]
+    }
+  ]
+}

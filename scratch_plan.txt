@@ -1,0 +1,157 @@
+Technical Architecture OverviewYou will create a lightweight local web server. The architecture works like this:The Database (stars.json): A custom file containing your star (EPIC 231001110), its coordinates translated from the K2 catalog, and your custom adoption name.The 3D Canvas (app.js): A full-screen interactive space environment where stars are loaded from your file.The UI Layer (index.html): Overlays custom names directly on top of the 3D space map so users don't just see cold numbers.Step-by-Step Setup GuideStep 1: Initialize Your Project Local DirectoryOpen your computer's terminal (or command prompt) and run these commands to set up your directory and install the necessary 3D math and rendering modules.Bash# Create and move into your project folder
+mkdir adopted-star-map
+cd adopted-star-map
+
+# Initialize a Node.js project
+npm init -y
+
+# Install a local development server and Three.js
+npm install vite three
+Step 2: Create the Custom Star Catalog (stars.json)Create a file named stars.json in your project root. This is where we manually translate specialized target star catalog IDs (like EPIC or TIC) into exact spatial coordinates (RA/Dec converted to standard 3D points).JSON[
+  {
+    "id": "EPIC231001110",
+    "adoptedName": "Your Custom Star Name",
+    "dedication": "Conquering loneliness one coordinate at a time.",
+    "ra": 186.745, 
+    "dec": 2.114,
+    "magnitude": 12.4
+  },
+  {
+    "id": "EPIC000000002",
+    "adoptedName": "Cosmic Friendship",
+    "dedication": "Dedicated to stargazers everywhere.",
+    "ra": 192.512,
+    "dec": -4.231,
+    "magnitude": 10.1
+  }
+]
+Note on Coordinates: ra (Right Ascension) and dec (Declination) should be stored as decimal degrees. You can pull these directly out of the public MAST or SIMBAD astronomical databases for your EPIC target.Step 3: Build the Web Frontend (index.html)Create an index.html file. This sets up a clean, full-screen viewport for your cosmos and adds a floating informational card for when you click a star.HTML<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adopted Stars Universe Map</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; }
+        #info-card {
+            position: absolute; bottom: 20px; left: 20px;
+            background: rgba(10, 15, 30, 0.85);
+            color: #fff; padding: 20px; border-radius: 8px;
+            border: 1px solid #3a4d7c; display: none; max-width: 300px;
+            pointer-events: none; box-shadow: 0 0 15px rgba(0,255,255,0.2);
+        }
+        h2 { margin: 0 0 10px 0; color: #4af3ff; font-size: 1.2rem; }
+        p { margin: 5px 0; font-size: 0.9rem; color: #ccc; }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="info-card">
+        <h2 id="star-name">Star Name</h2>
+        <p><strong>Catalog ID:</strong> <span id="star-catalog"></span></p>
+        <p><strong>Dedication:</strong> <span id="star-dedication"></span></p>
+    </div>
+    <script type="module" src="/app.js"></script>
+</body>
+</html>
+Step 4: Write the 3D Star Renderer Logic (app.js)Create an app.js file. This script maps your physical database coordinates into 3D space vectors, constructs an interactive camera system, and handles displaying custom labels when you click or hover near an adopted star.JavaScriptimport * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import starData from './stars.json';
+
+// 1. Setup Scene, Camera, and Renderer
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+// Position camera in the center of our sphere looking outward
+camera.position.set(0, 0, 0.1);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableZoom = false; // Stay at center, just look around panoramic style
+controls.enablePan = false;
+
+// 2. Convert Astronomical RA/Dec to 3D Cartesian Coordinates
+function raDecToVector3(ra, dec, radius = 100) {
+    const phi = (90 - dec) * (Math.PI / 180);
+    const theta = (ra + 180) * (Math.PI / 180);
+    
+    return new THREE.Vector3(
+        -(radius * Math.sin(phi) * Math.sin(theta)),
+        radius * Math.cos(phi),
+        radius * Math.sin(phi) * Math.cos(theta)
+    );
+}
+
+// 3. Render Stars into the 3D Environment
+const geometry = new THREE.BufferGeometry();
+const positions = [];
+const colors = [];
+
+starData.forEach(star => {
+    const position = raDecToVector3(star.ra, star.dec);
+    positions.push(position.x, position.y, position.z);
+    
+    // Give adopted stars a brilliant cyan/white glow
+    colors.push(0.3, 0.9, 1.0); 
+});
+
+geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+// Create glowing star material particles
+const material = new THREE.PointsMaterial({
+    size: 2.5,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending
+});
+
+const starPoints = new THREE.Points(geometry, material);
+scene.add(starPoints);
+
+// 4. Handle Raycasting / Clicking on Stars
+const raycaster = new THREE.Raycaster();
+raycaster.params.Points.threshold = 1.0; // Click sensitivity tolerance
+const mouse = new THREE.Vector2();
+
+window.addEventListener('click', (event) => {
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObject(starPoints);
+    
+    const infoCard = document.getElementById('info-card');
+    if (intersects.length > 0) {
+        const index = intersects[0].index;
+        const selectedStar = starData[index];
+        
+        document.getElementById('star-name').innerText = selectedStar.adoptedName;
+        document.getElementById('star-catalog').innerText = selectedStar.id;
+        document.getElementById('star-dedication').innerText = selectedStar.dedication;
+        infoCard.style.display = 'block';
+    } else {
+        infoCard.style.display = 'none';
+    }
+});
+
+// 5. Animation / Render Loop
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+animate();
+
+// Handle Window Resizing
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+Step 5: Boot Up Your Environment LocallyWith your files built, fire up the local build engine to view your progress locally. Run this final execution command in your terminal:Bashnpx vite
+Vite will spinning up a ultra-fast local server and output a link resembling http://localhost:5173. Command-click/Control-click that link in your terminal to open it in your browser.You will be greeted with a completely dark viewport where your custom dataset stars are plotted as bright, interactive objects. Clicking on your designated star coordinates will instantly pop up your customized metadata card, proving we successfully bypassed catalog restrictions.
