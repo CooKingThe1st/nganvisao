@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entry Nexus | VGC Team Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/pokemon/style.css">
+</head>
+<body>
+  <main class="vgc-shell">
+    <header class="vgc-header">
+      <div class="vgc-header-copy">
+        <span class="vgc-kicker">Entry Nexus &bull; Site 02</span>
+        <h1>VGC Team Lab</h1>
+        <p class="vgc-subtitle">
+          Draft up to 6 Pokémon, test type &amp; ability/item edge cases (Levitate, Air Balloon, Tera, immunities),
+          benchmark against opponent teams or VGC meta threats, and spot missing slots or move coverage.
+        </p>
+      </div>
+      <div class="vgc-status-pill">
+        <span class="status-dot"></span>
+        Hub Workspace Ready
+      </div>
+    </header>
+
+    <section class="vgc-grid" aria-label="Planned Workspace Modules">
+      <article class="vgc-card">
+        <div class="vgc-card-head">
+          <span class="vgc-card-step">01</span>
+          <h2>Your Team Roster</h2>
+        </div>
+        <p>Build 1&ndash;6 slots with species, level, ability, held item, Tera type, and 4-move sets (or paste a Poképaste / Showdown export).</p>
+        <div class="slot-preview-row" aria-hidden="true">
+          <span class="slot-chip filled">Slot 1</span>
+          <span class="slot-chip filled">Slot 2</span>
+          <span class="slot-chip filled">Slot 3</span>
+          <span class="slot-chip filled">Slot 4</span>
+          <span class="slot-chip open">+ Slot 5</span>
+          <span class="slot-chip open">+ Slot 6</span>
+        </div>
+      </article>
+
+      <article class="vgc-card">
+        <div class="vgc-card-head">
+          <span class="vgc-card-step">02</span>
+          <h2>Opponent / VGC Meta Pool</h2>
+        </div>
+        <p>Inspect head-to-head against a specific 6-Pokémon opponent team (with items &amp; moves) or check against popular VGC staples.</p>
+        <div class="tag-row">
+          <span class="meta-tag">6v6 Matchup Mode</span>
+          <span class="meta-tag">VGC Staples Benchmark</span>
+          <span class="meta-tag">Custom Threats</span>
+        </div>
+      </article>
+
+      <article class="vgc-card">
+        <div class="vgc-card-head">
+          <span class="vgc-card-step">03</span>
+          <h2>Effective Coverage &amp; Edge Cases</h2>
+        </div>
+        <p>Go beyond raw type charts by accounting for abilities, items, and immunities—like Ground-immune Magnezone (Air Balloon / Magnet Rise / Levitate).</p>
+        <div class="tag-row">
+          <span class="meta-tag">Offensive Coverage</span>
+          <span class="meta-tag">Defensive Weaknesses</span>
+          <span class="meta-tag">Ability &amp; Item Modifiers</span>
+        </div>
+      </article>
+
+      <article class="vgc-card">
+        <div class="vgc-card-head">
+          <span class="vgc-card-step">04</span>
+          <h2>Slot &amp; Move Recommendations</h2>
+        </div>
+        <p>Highlight unanswered threats and suggest candidate Pokémon for open slots or coverage moves to patch blind spots.</p>
+        <div class="tag-row">
+          <span class="meta-tag">Gap Finder</span>
+          <span class="meta-tag">Move Suggestions</span>
+          <span class="meta-tag">5th / 6th Slot Picks</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="/src/pokemon/main.js"></script>
+</body>
+</html>

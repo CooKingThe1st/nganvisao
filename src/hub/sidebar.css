@@ -1,0 +1,468 @@
+/* Entry Nexus — Shared Collapsible Hub Rail */
+
+:root {
+  --nexus-rail-width: 64px;
+  --nexus-rail-expanded: 232px;
+  --nexus-offset: var(--nexus-rail-width);
+  --nexus-bg: rgba(5, 9, 22, 0.9);
+  --nexus-border: rgba(148, 179, 214, 0.16);
+  --nexus-text: #eaf0fa;
+  --nexus-text-muted: #8a9bb5;
+  --nexus-accent: #4af3ff;
+  --nexus-accent-glow: rgba(74, 243, 255, 0.25);
+  --nexus-surface-hover: rgba(255, 255, 255, 0.06);
+  --nexus-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --nexus-font-display: 'Orbitron', 'Inter', sans-serif;
+  --nexus-z: 80;
+}
+
+/* Harmonize with Star Map's red night-mode when active */
+body.night-mode {
+  --nexus-bg: rgba(18, 2, 2, 0.94);
+  --nexus-border: rgba(255, 51, 51, 0.24);
+  --nexus-text: #ff5c5c;
+  --nexus-text-muted: #a64444;
+  --nexus-accent: #ff3333;
+  --nexus-accent-glow: rgba(255, 51, 51, 0.35);
+}
+
+#nexus-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--nexus-rail-width);
+  background: var(--nexus-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-right: 1px solid var(--nexus-border);
+  z-index: var(--nexus-z);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  font-family: var(--nexus-font-sans);
+  color: var(--nexus-text);
+  box-shadow: 6px 0 28px rgba(0, 0, 0, 0.45);
+  transition: width 0.24s cubic-bezier(0.2, 0.85, 0.25, 1),
+    transform 0.24s cubic-bezier(0.2, 0.85, 0.25, 1),
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+#nexus-sidebar *,
+#nexus-sidebar *::before,
+#nexus-sidebar *::after {
+  box-sizing: border-box;
+}
+
+#nexus-sidebar.nexus-expanded {
+  width: var(--nexus-rail-expanded);
+}
+
+body.nexus-rail-expanded {
+  --nexus-offset: var(--nexus-rail-expanded);
+}
+
+/* Brand Header */
+.nexus-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 4px;
+  margin-bottom: 14px;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.nexus-logo-mark {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(74, 243, 255, 0.22), rgba(124, 92, 255, 0.28));
+  border: 1px solid rgba(74, 243, 255, 0.35);
+  color: var(--nexus-accent);
+  box-shadow: 0 0 16px var(--nexus-accent-glow);
+}
+
+body.night-mode .nexus-logo-mark {
+  background: linear-gradient(135deg, rgba(255, 51, 51, 0.22), rgba(140, 15, 15, 0.3));
+  border-color: rgba(255, 51, 51, 0.45);
+}
+
+.nexus-logo-mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+.nexus-brand-text {
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#nexus-sidebar.nexus-expanded .nexus-brand-text {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.nexus-brand-title {
+  font-family: var(--nexus-font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--nexus-text);
+  line-height: 1.1;
+}
+
+.nexus-brand-sub {
+  font-size: 0.65rem;
+  color: var(--nexus-text-muted);
+  letter-spacing: 0.6px;
+  margin-top: 2px;
+}
+
+/* Section Label */
+.nexus-section-label {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--nexus-text-muted);
+  padding: 0 10px 8px;
+  opacity: 0;
+  height: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity 0.18s ease, height 0.18s ease, padding 0.18s ease;
+}
+
+#nexus-sidebar.nexus-expanded .nexus-section-label {
+  opacity: 0.75;
+  height: 22px;
+  padding: 4px 10px 8px;
+}
+
+/* App Navigation List */
+.nexus-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: none;
+}
+
+.nexus-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.nexus-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--nexus-text-muted);
+  border: 1px solid transparent;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+}
+
+.nexus-nav-item:hover {
+  background: var(--nexus-surface-hover);
+  color: var(--nexus-text);
+}
+
+.nexus-nav-item.active {
+  background: color-mix(in srgb, var(--item-accent, var(--nexus-accent)) 14%, transparent);
+  border-color: color-mix(in srgb, var(--item-accent, var(--nexus-accent)) 42%, transparent);
+  color: var(--nexus-text);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--item-accent, var(--nexus-accent)) 16%, transparent);
+}
+
+.nexus-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--item-accent, var(--nexus-accent));
+  box-shadow: 0 0 10px var(--item-accent, var(--nexus-accent));
+}
+
+body.night-mode .nexus-nav-item.active {
+  --item-accent: #ff3333;
+}
+
+.nexus-nav-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  transition: color 0.18s ease;
+}
+
+.nexus-nav-item.active .nexus-nav-icon {
+  color: var(--item-accent, var(--nexus-accent));
+}
+
+.nexus-nav-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.nexus-nav-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#nexus-sidebar.nexus-expanded .nexus-nav-meta {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.nexus-nav-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nexus-nav-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nexus-badge {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 193, 7, 0.16);
+  color: #ffd166;
+  border: 1px solid rgba(255, 193, 7, 0.3);
+}
+
+.nexus-nav-tagline {
+  font-size: 0.67rem;
+  color: var(--nexus-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+/* Hover Tooltip when collapsed */
+.nexus-tooltip {
+  position: fixed;
+  left: calc(var(--nexus-rail-width) + 10px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(7, 12, 28, 0.96);
+  border: 1px solid var(--nexus-border);
+  color: var(--nexus-text);
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  z-index: calc(var(--nexus-z) + 5);
+}
+
+.nexus-tooltip.visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.nexus-tooltip-sub {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--nexus-text-muted);
+  margin-top: 2px;
+}
+
+/* Footer / Expand Toggle */
+.nexus-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--nexus-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nexus-expand-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 6px;
+  width: 100%;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--nexus-text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.nexus-expand-btn:hover {
+  background: var(--nexus-surface-hover);
+  color: var(--nexus-text);
+  border-color: var(--nexus-border);
+}
+
+.nexus-expand-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nexus-expand-icon svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.24s ease;
+}
+
+#nexus-sidebar.nexus-expanded .nexus-expand-icon svg {
+  transform: rotate(180deg);
+}
+
+.nexus-expand-label {
+  opacity: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+#nexus-sidebar.nexus-expanded .nexus-expand-label {
+  opacity: 1;
+}
+
+/* Mobile Toggle Button & Backdrop */
+#nexus-mobile-toggle {
+  display: none;
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--nexus-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--nexus-border);
+  color: var(--nexus-text);
+  z-index: calc(var(--nexus-z) + 2);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+#nexus-mobile-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+#nexus-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 5, 14, 0.62);
+  backdrop-filter: blur(3px);
+  z-index: calc(var(--nexus-z) - 1);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#nexus-backdrop.visible {
+  display: block;
+  opacity: 1;
+}
+
+/* Mobile Responsive Drawer */
+@media (max-width: 768px) {
+  :root,
+  body.nexus-rail-expanded {
+    --nexus-rail-width: 0px;
+    --nexus-offset: 0px;
+  }
+
+  #nexus-mobile-toggle {
+    display: flex;
+  }
+
+  #nexus-sidebar {
+    width: var(--nexus-rail-expanded);
+    transform: translateX(-100%);
+  }
+
+  #nexus-sidebar.nexus-mobile-open {
+    transform: translateX(0);
+  }
+
+  #nexus-sidebar .nexus-brand-text,
+  #nexus-sidebar .nexus-nav-meta,
+  #nexus-sidebar .nexus-expand-label {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  #nexus-sidebar .nexus-section-label {
+    opacity: 0.75;
+    height: 22px;
+    padding: 4px 10px 8px;
+  }
+
+  .nexus-expand-btn {
+    display: none;
+  }
+}
