@@ -6,83 +6,82 @@
   <title>Entry Nexus | VGC Team Lab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/pokemon/style.css">
 </head>
 <body>
   <main class="vgc-shell">
+    <!-- Top Header & Global Controls -->
     <header class="vgc-header">
       <div class="vgc-header-copy">
-        <span class="vgc-kicker">Entry Nexus &bull; Site 02</span>
+        <span class="vgc-kicker">Entry Nexus &bull; Competitive Drafting Suite</span>
         <h1>VGC Team Lab</h1>
         <p class="vgc-subtitle">
-          Draft up to 6 Pokémon, test type &amp; ability/item edge cases (Levitate, Air Balloon, Tera, immunities),
-          benchmark against opponent teams or VGC meta threats, and spot missing slots or move coverage.
+          Draft 1&ndash;6 Pok&eacute;mon, inspect full type &amp; ability/item edge cases (Air Balloon, Levitate, Tera, immunities),
+          analyze 6v6 matchups with levels &amp; movesets, benchmark against the VGC meta, and get slot &amp; move recommendations.
         </p>
       </div>
-      <div class="vgc-status-pill">
-        <span class="status-dot"></span>
-        Hub Workspace Ready
+
+      <div class="vgc-toolbar">
+        <div class="format-toggle" role="group" aria-label="Battle Format">
+          <button type="button" class="fmt-btn active" data-format="doubles" title="VGC Doubles (0.75x spread moves)">VGC Doubles</button>
+          <button type="button" class="fmt-btn" data-format="singles" title="Singles (1.0x spread moves)">Singles</button>
+        </div>
+
+        <select id="sample-team-select" class="vgc-select" aria-label="Load Sample Team">
+          <option value="">Load Sample Team...</option>
+          <option value="draft-4">4-Slot Core Draft (2 Open)</option>
+          <option value="rain-6">Rain Archaludon Balance (6)</option>
+          <option value="sun-tr-6">Sun / Trick Room Offense (6)</option>
+        </select>
+
+        <button type="button" id="btn-import-my" class="vgc-btn vgc-btn-secondary">Import Paste</button>
+        <button type="button" id="btn-export-my" class="vgc-btn vgc-btn-secondary">Export Paste</button>
+        <button type="button" id="btn-clear-my" class="vgc-btn vgc-btn-ghost">Clear</button>
       </div>
     </header>
 
-    <section class="vgc-grid" aria-label="Planned Workspace Modules">
-      <article class="vgc-card">
-        <div class="vgc-card-head">
-          <span class="vgc-card-step">01</span>
-          <h2>Your Team Roster</h2>
+    <!-- Your Team 6-Slot Roster -->
+    <section class="roster-section" aria-label="Your Team Roster">
+      <div class="section-bar">
+        <div class="section-bar-left">
+          <h2 class="section-heading">Your Team</h2>
+          <span id="my-team-count" class="count-pill">0 / 6 Slots</span>
         </div>
-        <p>Build 1&ndash;6 slots with species, level, ability, held item, Tera type, and 4-move sets (or paste a Poképaste / Showdown export).</p>
-        <div class="slot-preview-row" aria-hidden="true">
-          <span class="slot-chip filled">Slot 1</span>
-          <span class="slot-chip filled">Slot 2</span>
-          <span class="slot-chip filled">Slot 3</span>
-          <span class="slot-chip filled">Slot 4</span>
-          <span class="slot-chip open">+ Slot 5</span>
-          <span class="slot-chip open">+ Slot 6</span>
-        </div>
-      </article>
-
-      <article class="vgc-card">
-        <div class="vgc-card-head">
-          <span class="vgc-card-step">02</span>
-          <h2>Opponent / VGC Meta Pool</h2>
-        </div>
-        <p>Inspect head-to-head against a specific 6-Pokémon opponent team (with items &amp; moves) or check against popular VGC staples.</p>
-        <div class="tag-row">
-          <span class="meta-tag">6v6 Matchup Mode</span>
-          <span class="meta-tag">VGC Staples Benchmark</span>
-          <span class="meta-tag">Custom Threats</span>
-        </div>
-      </article>
-
-      <article class="vgc-card">
-        <div class="vgc-card-head">
-          <span class="vgc-card-step">03</span>
-          <h2>Effective Coverage &amp; Edge Cases</h2>
-        </div>
-        <p>Go beyond raw type charts by accounting for abilities, items, and immunities—like Ground-immune Magnezone (Air Balloon / Magnet Rise / Levitate).</p>
-        <div class="tag-row">
-          <span class="meta-tag">Offensive Coverage</span>
-          <span class="meta-tag">Defensive Weaknesses</span>
-          <span class="meta-tag">Ability &amp; Item Modifiers</span>
-        </div>
-      </article>
-
-      <article class="vgc-card">
-        <div class="vgc-card-head">
-          <span class="vgc-card-step">04</span>
-          <h2>Slot &amp; Move Recommendations</h2>
-        </div>
-        <p>Highlight unanswered threats and suggest candidate Pokémon for open slots or coverage moves to patch blind spots.</p>
-        <div class="tag-row">
-          <span class="meta-tag">Gap Finder</span>
-          <span class="meta-tag">Move Suggestions</span>
-          <span class="meta-tag">5th / 6th Slot Picks</span>
-        </div>
-      </article>
+        <span class="section-hint">Click any slot to edit species, level, ability, held item, Tera, or moves &bull; Click the Tera badge to live-preview Terastallization</span>
+      </div>
+      <div id="my-team-slots" class="team-slots-grid"></div>
     </section>
+
+    <!-- Analysis Navigation Tabs -->
+    <nav class="vgc-tabs" role="tablist" aria-label="Analysis Modes">
+      <button type="button" class="vgc-tab active" role="tab" data-tab="coverage" aria-selected="true">
+        <span>Type &amp; Edge-Case Coverage</span>
+        <span id="tab-badge-coverage" class="tab-badge"></span>
+      </button>
+      <button type="button" class="vgc-tab" role="tab" data-tab="matchup" aria-selected="false">
+        <span>6v6 Opponent Matchup</span>
+        <span id="tab-badge-matchup" class="tab-badge"></span>
+      </button>
+      <button type="button" class="vgc-tab" role="tab" data-tab="meta" aria-selected="false">
+        <span>VGC Meta Benchmark</span>
+        <span id="tab-badge-meta" class="tab-badge"></span>
+      </button>
+      <button type="button" class="vgc-tab" role="tab" data-tab="recommend" aria-selected="false">
+        <span>Slot &amp; Move Recommender</span>
+        <span id="tab-badge-recommend" class="tab-badge"></span>
+      </button>
+    </nav>
+
+    <!-- Dynamic Active Tab Content -->
+    <section id="vgc-tab-panel" class="vgc-panel" aria-live="polite"></section>
   </main>
+
+  <!-- Modal Host -->
+  <div id="vgc-modal-root"></div>
+
+  <!-- Toast Host -->
+  <div id="vgc-toast" class="vgc-toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="/src/pokemon/main.js"></script>
 </body>

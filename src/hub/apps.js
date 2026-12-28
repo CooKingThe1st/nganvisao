@@ -32,7 +32,7 @@ export const HUB_APPS = [
     matchPaths: ['/pokemon', '/pokemon/', '/pokemon/index.html'],
     accent: '#ff5e5b',
     accentGlow: 'rgba(255, 94, 91, 0.28)',
-    status: 'wip',
+    status: 'live',
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9"/>
       <path d="M3 12h6m6 0h6"/>
