@@ -1667,4 +1667,63 @@ body {
   color: #ffe8a8;
 }
 
+/* Evolution Line Catch Strip */
+.evo-chain-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.evo-stage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: rgba(8, 13, 28, 0.85);
+  border: 1px solid var(--vgc-border);
+  color: var(--vgc-text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.evo-stage-btn:hover {
+  border-color: rgba(74, 243, 255, 0.5);
+  transform: translateY(-1px);
+}
+
+.evo-stage-btn.current {
+  border-color: #ffd166;
+  background: rgba(255, 209, 102, 0.14);
+}
+
+.evo-stage-btn.easiest {
+  border-color: rgba(61, 220, 151, 0.5);
+}
+
+.evo-arrow {
+  color: var(--vgc-text-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.evo-tip-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(61, 220, 151, 0.1);
+  border: 1px solid rgba(61, 220, 151, 0.35);
+  font-size: 0.8rem;
+  color: #c9f6e2;
+  margin-top: 10px;
+}
+
+
 

@@ -95,9 +95,9 @@ export function openSlotEditorModal(root, { existingBuild, slotIndex, sideLabel,
               <div style="font-weight:700;font-size:1rem;">${esc(draft.name)}</div>
               <div class="type-row">${types.map(renderTypePill).join('')}</div>
               ${catchInfo ? `
-                <div style="display:flex;align-items:center;gap:6px;margin-top:5px;font-size:0.72rem;color:#ffe294;">
+                <div style="display:flex;align-items:center;gap:6px;margin-top:5px;font-size:0.72rem;color:#ffe294;flex-wrap:wrap;">
                   <img class="ball-icon sm" src="${esc(catchInfo.ballSprite)}" alt="">
-                  <span>CR: <strong>${catchInfo.catchRate}</strong> (${esc(catchInfo.difficulty.label)}) &bull; Best: ${esc(catchInfo.bestBallName)}</span>
+                  <span>CR: <strong>${catchInfo.catchRate}</strong> (${esc(catchInfo.difficulty.label)})${catchInfo.bestPrevo ? ` &bull; <span style="color:#7ef2be;">Pre-evo: ${esc(catchInfo.bestPrevo.name)} (CR ${catchInfo.bestPrevo.cr})</span>` : ` &bull; ${esc(catchInfo.bestBallName)}`}</span>
                 </div>
               ` : ''}
             </div>

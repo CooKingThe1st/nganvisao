@@ -109,17 +109,25 @@ function defaultAssistantState() {
   };
 }
 
+const CATCH_SCENARIO_PRESETS = [
+  { label: 'Turn 1 Wild (Full HP)', hpMode: '100', status: 'none', turn: 1 },
+  { label: 'Red HP + Para (Turn 3)', hpMode: '20', status: 'para', turn: 3 },
+  { label: 'False Swipe + Spore (Turn 4)', hpMode: '1hp', status: 'sleep', turn: 4 },
+  { label: 'Long Battle (1 HP + Sleep, Turn 11)', hpMode: '1hp', status: 'sleep', turn: 11 },
+];
+
 function defaultCatchLabState() {
   return {
+    v: 2,
     speciesId: 'fluttermane',
-    hpMode: '1hp',
-    status: 'sleep',
+    hpMode: '100',
+    status: 'none',
     turn: 1,
-    isNightOrCave: true,
+    isNightOrCave: false,
     isInWater: false,
     alreadyCaught: false,
     targetLevel: 50,
-    yourLevel: 100,
+    yourLevel: 50,
   };
 }
 
@@ -142,7 +150,9 @@ function loadInitialState() {
           metaSearch: '',
           casual: parsed.casual || defaultCasualState(),
           assistant: { ...defaultAssistantState(), ...(parsed.assistant || {}) },
-          catchLab: { ...defaultCatchLabState(), ...(parsed.catchLab || {}) },
+          catchLab: parsed.catchLab?.v === 2
+            ? { ...defaultCatchLabState(), ...parsed.catchLab }
+            : { ...defaultCatchLabState(), speciesId: parsed.catchLab?.speciesId || 'fluttermane' },
           customTarget: parsed.customTarget || {
             speciesId: 'magnezone',
             name: 'Magnezone',
@@ -1450,7 +1460,7 @@ function renderRecommendTab(panel, recs, assistant) {
                   <div class="catch-mini-strip">
                     <div class="catch-mini-left">
                       <img class="ball-icon sm" src="${esc(qc.ballSprite)}" alt="">
-                      <span>CR <strong>${qc.catchRate}</strong> (${esc(qc.difficulty.label)}) • ${esc(qc.bestBallName)}</span>
+                      <span>CR <strong>${qc.catchRate}</strong>${qc.bestPrevo ? ` &bull; <strong style="color:#7ef2be;">${esc(qc.bestPrevo.name)} (CR ${qc.bestPrevo.cr})</strong>` : ` (${esc(qc.difficulty.label)}) • ${esc(qc.bestBallName)}`}</span>
                     </div>
                     <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-open-catch="${esc(pick.species.id)}" style="padding:2px 7px;font-size:0.68rem;">Catch Lab</button>
                   </div>
@@ -1554,7 +1564,7 @@ function renderRecommendTab(panel, recs, assistant) {
                   <div class="catch-mini-strip">
                     <div class="catch-mini-left">
                       <img class="ball-icon sm" src="${esc(qc.ballSprite)}" alt="">
-                      <span>CR <strong>${qc.catchRate}</strong> (${esc(qc.difficulty.label)}) &bull; ${esc(qc.bestBallName)}</span>
+                      <span>CR <strong>${qc.catchRate}</strong>${qc.bestPrevo ? ` &bull; <strong style="color:#7ef2be;">Pre-evo: ${esc(qc.bestPrevo.name)} (CR ${qc.bestPrevo.cr})</strong>` : ` (${esc(qc.difficulty.label)}) &bull; ${esc(qc.bestBallName)}`}</span>
                     </div>
                     <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-open-catch="${esc(c.speciesId)}" style="padding:2px 7px;font-size:0.68rem;">Catch Lab</button>
                   </div>
@@ -1781,6 +1791,46 @@ function renderShinyCatchTab(panel) {
           </div>
         </div>
       ` : ''}
+
+      ${calc.evoChain.stages.length > 1 ? `
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--vgc-border);">
+          <div class="field-label" style="margin-bottom:8px;">Evolution Line Catch Rates (Click Any Stage to Calculate)</div>
+          <div class="evo-chain-strip">
+            ${calc.evoChain.stages.map((st, sIdx) => `
+              ${sIdx > 0 ? `<span class="evo-arrow">&rarr;</span>` : ''}
+              <button type="button" class="evo-stage-btn ${st.isCurrent ? 'current' : ''} ${calc.evoChain.easiestStage?.id === st.id && calc.evoChain.hasEasierPrevo ? 'easiest' : ''}" data-cl-pick="${esc(st.id)}">
+                ${renderSprite(st.id, st.name, true, true)}
+                <div style="text-align:left;">
+                  <div style="font-weight:700;">${esc(st.name)} ${st.isCurrent ? '<span style="color:#ffd166;font-size:0.66rem;">(Viewing)</span>' : ''}</div>
+                  <div style="font-size:0.7rem;color:var(--vgc-text-muted);">
+                    CR <strong style="color:${st.cr >= 120 ? '#7ef2be' : '#ffe294'};">${st.cr}</strong> (${esc(st.difficulty.label)})
+                    ${calc.evoChain.easiestStage?.id === st.id && calc.evoChain.hasEasierPrevo ? ' <span style="color:#7ef2be;font-weight:700;">★ Easiest</span>' : ''}
+                  </div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+
+          ${calc.evoChain.hasEasierPrevo ? `
+            <div class="evo-tip-banner">
+              <span>
+                💡 <strong>Easier Pre-Evolution Tip:</strong> <strong>${esc(sp.name)}</strong> has CR ${calc.catchRate}, but its earlier form
+                <strong>${esc(calc.evoChain.easiestStage.name)}</strong> has <strong>CR ${calc.evoChain.easiestStage.cr}</strong>
+                (${(calc.evoChain.easiestStage.cr / Math.max(1, calc.catchRate)).toFixed(1)}&times; higher base catch rate)!
+              </span>
+              <button type="button" class="vgc-btn vgc-btn-primary vgc-btn-sm" data-cl-pick="${esc(calc.evoChain.easiestStage.id)}">
+                Switch to ${esc(calc.evoChain.easiestStage.name)} &rarr;
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      ${calc.scriptedNote ? `
+        <div class="warning-pill" style="margin-top:12px;">
+          <strong>Special Encounter Note:</strong> ${esc(calc.scriptedNote)}
+        </div>
+      ` : ''}
     </div>
 
     <!-- Side-by-Side Normal vs Shiny Showcase + Core Catch Stats -->
@@ -1844,9 +1894,13 @@ function renderShinyCatchTab(panel) {
     <div class="panel-card">
       <div class="panel-card-header">
         <div>
-          <div class="panel-card-title">Encounter Conditions (Gen 8/9 Formula)</div>
-          <div class="panel-card-sub">Adjust HP, status, turn number, and environment to see exact throw probabilities for every Pok&eacute; Ball.</div>
+          <div class="panel-card-title">Encounter Conditions (Official Gen 9 Formula)</div>
+          <div class="panel-card-sub">Quick Ball (5&times;) is strictly Turn 1 at Full HP &amp; No Status. Pick a realistic scenario preset or adjust HP, status, turn, and environment below.</div>
         </div>
+      </div>
+
+      <div class="preset-pills">
+        ${CATCH_SCENARIO_PRESETS.map((p, i) => `<button type="button" class="preset-pill" data-cl-preset="${i}">${esc(p.label)}</button>`).join('')}
       </div>
 
       <div class="catch-cond-grid">
@@ -1969,9 +2023,10 @@ function renderShinyCatchTab(panel) {
                 </td>
                 <td><span class="meta-chip" style="font-size:0.66rem;text-transform:uppercase;">${esc(b.category)}</span></td>
                 <td style="font-weight:700;color:${b.active ? '#7ef2be' : 'var(--vgc-text-muted)'};">${b.heavyAdditive ? (b.heavyAdditive > 0 ? `+${b.heavyAdditive} CR` : `${b.heavyAdditive} CR`) : `${b.mult}x`}</td>
-                <td style="text-align:left;white-space:nowrap;">
+                <td style="text-align:left;white-space:nowrap;" title="Modified catch value a = ${b.aValue} / 255 (guaranteed when a >= 255)">
                   <span class="catch-bar-track"><span class="catch-bar-fill" style="width:${Math.min(100, b.pct)}%"></span></span>
                   <strong style="color:${b.pct >= 75 ? '#7ef2be' : b.pct >= 30 ? '#ffe294' : '#ff99ab'};">${b.pct}%</strong>
+                  ${b.guaranteed ? `<span style="font-size:0.65rem;color:#7ef2be;margin-left:4px;">(a&ge;255)</span>` : ''}
                 </td>
                 <td>${b.avgThrows}</td>
                 <td>${b.throws90}</td>
@@ -2012,12 +2067,26 @@ function renderShinyCatchTab(panel) {
   spInp?.addEventListener('input', showSp);
   spInp?.addEventListener('blur', () => setTimeout(() => { if (spDrop) spDrop.style.display = 'none'; }, 140));
 
-  // Team quick-pick chips
+  // Team quick-pick chips & Evolution chain stage buttons
   panel.querySelectorAll('[data-cl-pick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.catchLab.speciesId = btn.dataset.clPick;
       saveState();
       renderAll();
+    });
+  });
+
+  // Scenario presets
+  panel.querySelectorAll('[data-cl-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = CATCH_SCENARIO_PRESETS[Number(btn.dataset.clPreset)];
+      if (!p) return;
+      state.catchLab.hpMode = p.hpMode;
+      state.catchLab.status = p.status;
+      state.catchLab.turn = p.turn;
+      saveState();
+      renderActiveTab();
+      showToast(`Scenario: ${p.label}`);
     });
   });
 
