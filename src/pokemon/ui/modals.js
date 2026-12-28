@@ -13,6 +13,7 @@ import {
   TYPE_COLORS,
 } from '../engine/dexIndex.js';
 import { calcStats } from '../engine/battleCalc.js';
+import { getQuickCatchSummary } from '../engine/catchCalc.js';
 import { exportShowdownPaste, parseShowdownPaste } from '../engine/showdownPaste.js';
 import { getActiveTypes } from '../engine/typeChart.js';
 
@@ -30,14 +31,29 @@ export function renderTypePill(type) {
   return `<span class="type-pill" style="background:${bg}">${esc(type)}</span>`;
 }
 
-export function renderSprite(speciesId, name, small = false) {
-  const url = getSpriteUrl(speciesId);
-  const fallback = getFallbackSpriteUrl(speciesId);
+export function renderSprite(speciesId, name, small = false, shiny = false) {
+  const url = getSpriteUrl(speciesId, shiny);
+  const fallback = getFallbackSpriteUrl(speciesId, shiny);
   const initials = (name || '?').slice(0, 2).toUpperCase();
   return `
-    <div class="mon-sprite-wrap ${small ? 'sm' : ''}">
-      <img class="mon-sprite" src="${esc(url)}" alt="${esc(name)}" loading="lazy"
+    <div class="mon-sprite-wrap ${small ? 'sm' : ''} ${shiny ? 'shiny-glow' : ''}">
+      <img class="mon-sprite" src="${esc(url)}" alt="${esc(shiny ? `Shiny ${name}` : name)}" loading="lazy"
         onerror="if(!this.dataset.fb&&'${esc(fallback)}'){this.dataset.fb='1';this.src='${esc(fallback)}';}else{this.style.display='none';this.parentElement.textContent='${esc(initials)}';}">
+    </div>
+  `;
+}
+
+/**
+ * Renders Normal + Shiny sprites side-by-side for one-glance comparison on recommendations & editors.
+ */
+export function renderDualSprite(speciesId, name, small = true) {
+  return `
+    <div class="dual-sprite-pair" title="Normal vs Shiny ${esc(name)}">
+      <div class="dual-sprite-box">${renderSprite(speciesId, name, small, false)}</div>
+      <div class="dual-sprite-box">
+        ${renderSprite(speciesId, name, small, true)}
+        <span class="dual-sprite-tag">✨</span>
+      </div>
     </div>
   `;
 }
@@ -63,6 +79,7 @@ export function openSlotEditorModal(root, { existingBuild, slotIndex, sideLabel,
     const sp = getSpecies(draft.speciesId);
     const stats = calcStats(draft);
     const types = sp ? sp.types : ['Normal'];
+    const catchInfo = getQuickCatchSummary(draft.speciesId);
 
     root.innerHTML = `
       <div class="modal-backdrop" id="slot-modal-backdrop">
@@ -72,16 +89,28 @@ export function openSlotEditorModal(root, { existingBuild, slotIndex, sideLabel,
             <button type="button" class="modal-close" id="modal-close-btn">&times;</button>
           </div>
 
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-            ${renderSprite(draft.speciesId, draft.name)}
-            <div style="flex:1;min-width:0;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px;">
+            ${renderDualSprite(draft.speciesId, draft.name, false)}
+            <div style="flex:1;min-width:150px;">
               <div style="font-weight:700;font-size:1rem;">${esc(draft.name)}</div>
               <div class="type-row">${types.map(renderTypePill).join('')}</div>
+              ${catchInfo ? `
+                <div style="display:flex;align-items:center;gap:6px;margin-top:5px;font-size:0.72rem;color:#ffe294;">
+                  <img class="ball-icon sm" src="${esc(catchInfo.ballSprite)}" alt="">
+                  <span>CR: <strong>${catchInfo.catchRate}</strong> (${esc(catchInfo.difficulty.label)}) &bull; Best: ${esc(catchInfo.bestBallName)}</span>
+                </div>
+              ` : ''}
             </div>
-            <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">
-              <input type="checkbox" id="ed-tera-active" ${draft.teraActive ? 'checked' : ''}>
-              <span>Preview Tera Active</span>
-            </label>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;color:#ffe294;">
+                <input type="checkbox" id="ed-shiny" ${draft.shiny ? 'checked' : ''}>
+                <span>✨ Shiny Form</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">
+                <input type="checkbox" id="ed-tera-active" ${draft.teraActive ? 'checked' : ''}>
+                <span>Preview Tera Active</span>
+              </label>
+            </div>
           </div>
 
           <div class="form-grid">
@@ -331,6 +360,9 @@ export function openSlotEditorModal(root, { existingBuild, slotIndex, sideLabel,
     });
     root.querySelector('#ed-tera-active').addEventListener('change', (e) => {
       draft.teraActive = e.target.checked;
+    });
+    root.querySelector('#ed-shiny').addEventListener('change', (e) => {
+      draft.shiny = e.target.checked;
     });
     root.querySelector('#ed-preset').addEventListener('change', (e) => {
       const preset = EV_PRESETS[e.target.value];

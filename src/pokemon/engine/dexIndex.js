@@ -169,16 +169,19 @@ export function getShowdownSpriteSlug(sp) {
   return `${toId(basePart)}-${toId(formePart)}`;
 }
 
-export function getSpriteUrl(speciesOrId) {
+export function getSpriteUrl(speciesOrId, shiny = false) {
   const sp = typeof speciesOrId === 'string' ? getSpecies(speciesOrId) : speciesOrId;
   if (!sp) return '';
-  return `https://play.pokemonshowdown.com/sprites/home/${getShowdownSpriteSlug(sp)}.png`;
+  const folder = shiny ? 'home-shiny' : 'home';
+  return `https://play.pokemonshowdown.com/sprites/${folder}/${getShowdownSpriteSlug(sp)}.png`;
 }
 
-export function getFallbackSpriteUrl(speciesOrId) {
+export function getFallbackSpriteUrl(speciesOrId, shiny = false) {
   const sp = typeof speciesOrId === 'string' ? getSpecies(speciesOrId) : speciesOrId;
   if (!sp || !sp.num) return '';
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${sp.num}.png`;
+  return shiny
+    ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${sp.num}.png`
+    : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${sp.num}.png`;
 }
 
 export function searchSpecies(query, limit = 16) {

@@ -2,8 +2,10 @@ import { initHubSidebar } from '../hub/sidebar.js';
 import {
   ALL_TYPES,
   createBuildFromSpecies,
+  getFallbackSpriteUrl,
   getMove,
   getSpecies,
+  getSpriteUrl,
   searchAbilities,
   searchItems,
   searchSpecies,
@@ -12,6 +14,7 @@ import {
 } from './engine/dexIndex.js';
 import { getActiveTypes } from './engine/typeChart.js';
 import { evaluateMatchup, evaluateMove } from './engine/battleCalc.js';
+import { evaluateCatchBalls, getQuickCatchSummary } from './engine/catchCalc.js';
 import {
   analyzeMatchupGrid,
   analyzeMetaBenchmark,
@@ -30,6 +33,7 @@ import {
   openMatchupBreakdownModal,
   openPasteModal,
   openSlotEditorModal,
+  renderDualSprite,
   renderSprite,
   renderTypePill,
 } from './ui/modals.js';
@@ -105,6 +109,20 @@ function defaultAssistantState() {
   };
 }
 
+function defaultCatchLabState() {
+  return {
+    speciesId: 'fluttermane',
+    hpMode: '1hp',
+    status: 'sleep',
+    turn: 1,
+    isNightOrCave: true,
+    isInWater: false,
+    alreadyCaught: false,
+    targetLevel: 50,
+    yourLevel: 100,
+  };
+}
+
 // Reactive application state
 const state = loadInitialState();
 
@@ -119,10 +137,12 @@ function loadInitialState() {
           oppTeam: padToSix(parsed.oppTeam),
           activeTab: parsed.activeTab || 'coverage',
           doubles: parsed.doubles !== undefined ? parsed.doubles : true,
+          shinyView: Boolean(parsed.shinyView),
           metaFilter: parsed.metaFilter || 'all',
           metaSearch: '',
           casual: parsed.casual || defaultCasualState(),
           assistant: { ...defaultAssistantState(), ...(parsed.assistant || {}) },
+          catchLab: { ...defaultCatchLabState(), ...(parsed.catchLab || {}) },
           customTarget: parsed.customTarget || {
             speciesId: 'magnezone',
             name: 'Magnezone',
@@ -145,10 +165,12 @@ function loadInitialState() {
     oppTeam: padToSix(SAMPLE_OPPONENT_TEAMS['opp-edge'].members.map((m) => JSON.parse(JSON.stringify(m)))),
     activeTab: 'coverage',
     doubles: true,
+    shinyView: false,
     metaFilter: 'all',
     metaSearch: '',
     casual: defaultCasualState(),
     assistant: defaultAssistantState(),
+    catchLab: defaultCatchLabState(),
     customTarget: {
       speciesId: 'magnezone',
       name: 'Magnezone',
@@ -177,9 +199,11 @@ function saveState() {
         oppTeam: state.oppTeam,
         activeTab: state.activeTab,
         doubles: state.doubles,
+        shinyView: state.shinyView,
         metaFilter: state.metaFilter,
         casual: state.casual,
         assistant: state.assistant,
+        catchLab: state.catchLab,
         customTarget: state.customTarget,
       })
     );
@@ -227,14 +251,16 @@ function renderRosterGrid(container, team, side) {
       return `<div class="mini-move" title="${esc(mvName)}"><span class="type-dot" style="background:${color}"></span><span>${esc(mvName)}</span></div>`;
     }).join('');
 
+    const isShiny = !isOpp ? Boolean(state.shinyView || mon.shiny) : Boolean(mon.shiny);
+
     return `
       <div class="slot-card ${isOpp ? 'opp-card' : ''}" data-side="${side}" data-slot="${idx}">
         <button type="button" class="slot-remove-btn" data-remove-side="${side}" data-remove-slot="${idx}" title="Remove from slot">&times;</button>
         <div class="slot-top">
-          ${renderSprite(mon.speciesId, mon.name)}
+          ${renderSprite(mon.speciesId, mon.name, false, isShiny)}
           <div class="slot-title-col">
             <div class="slot-name-row">
-              <span class="slot-name" title="${esc(mon.label || mon.name)}">${esc(mon.name)}</span>
+              <span class="slot-name" title="${esc(mon.label || mon.name)}">${isShiny ? '✨ ' : ''}${esc(mon.name)}</span>
               <span class="lv-tag">Lv.${mon.level || 50}</span>
             </div>
             <div class="type-row">
@@ -1403,12 +1429,14 @@ function renderRecommendTab(panel, recs, assistant) {
           </div>
 
           <div class="duo-pair-row">
-            ${[assistant.bestDuo.pickA, assistant.bestDuo.pickB].map((pick, pIdx) => `
+            ${[assistant.bestDuo.pickA, assistant.bestDuo.pickB].map((pick) => {
+              const qc = getQuickCatchSummary(pick.species.id);
+              return `
               <div class="duo-mon-box">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    ${renderSprite(pick.species.id, pick.species.name, true)}
-                    <div>
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    ${renderDualSprite(pick.species.id, pick.species.name, true)}
+                    <div style="min-width:0;">
                       <div style="font-weight:700;font-size:0.88rem;">${esc(pick.species.name)}</div>
                       <div class="type-row">${pick.species.types.map(renderTypePill).join('')}</div>
                     </div>
@@ -1418,11 +1446,21 @@ function renderRecommendTab(panel, recs, assistant) {
                 <div style="font-size:0.72rem;color:var(--vgc-text-muted);">
                   ${esc(pick.build.ability)} • ${esc(pick.build.item)} • ${(pick.build.moves || []).map(esc).join(' / ')}
                 </div>
+                ${qc ? `
+                  <div class="catch-mini-strip">
+                    <div class="catch-mini-left">
+                      <img class="ball-icon sm" src="${esc(qc.ballSprite)}" alt="">
+                      <span>CR <strong>${qc.catchRate}</strong> (${esc(qc.difficulty.label)}) • ${esc(qc.bestBallName)}</span>
+                    </div>
+                    <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-open-catch="${esc(pick.species.id)}" style="padding:2px 7px;font-size:0.68rem;">Catch Lab</button>
+                  </div>
+                ` : ''}
                 <div class="reason-list">
                   ${pick.activeRoleHits.map((r) => `<span class="reason-chip">${esc(r.short)} (${esc(r.via)})</span>`).join('')}
                 </div>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
 
           <div class="reason-list">
@@ -1495,13 +1533,14 @@ function renderRecommendTab(panel, recs, assistant) {
           ? `<div class="empty-state">Select at least one role or add Pok&eacute;mon to generate recommendations.</div>`
           : assistant.singlePicks.map((pick, idx) => {
             const c = pick.build;
+            const qc = getQuickCatchSummary(c.speciesId);
             return `
               <div class="rec-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <div style="display:flex;align-items:center;gap:10px;">
-                    ${renderSprite(c.speciesId, c.name, true)}
-                    <div>
-                      <div style="display:flex;align-items:center;gap:6px;">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${renderDualSprite(c.speciesId, c.name, true)}
+                    <div style="min-width:0;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <span style="font-weight:700;font-size:0.9rem;">${esc(c.name)}</span>
                         <span class="meta-origin-tag ${pick.isMeta ? '' : 'specialist'}">${pick.isMeta ? 'VGC Meta' : 'Dex Pick'}</span>
                       </div>
@@ -1510,6 +1549,16 @@ function renderRecommendTab(panel, recs, assistant) {
                   </div>
                   <span class="count-pill">+${pick.score} Fit</span>
                 </div>
+
+                ${qc ? `
+                  <div class="catch-mini-strip">
+                    <div class="catch-mini-left">
+                      <img class="ball-icon sm" src="${esc(qc.ballSprite)}" alt="">
+                      <span>CR <strong>${qc.catchRate}</strong> (${esc(qc.difficulty.label)}) &bull; ${esc(qc.bestBallName)}</span>
+                    </div>
+                    <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-open-catch="${esc(c.speciesId)}" style="padding:2px 7px;font-size:0.68rem;">Catch Lab</button>
+                  </div>
+                ` : ''}
 
                 <div class="slot-meta-line">
                   <span class="meta-chip">${esc(c.ability)}</span>
@@ -1629,8 +1678,8 @@ function renderRecommendTab(panel, recs, assistant) {
     const empties = [];
     state.myTeam.forEach((m, i) => { if (!m) empties.push(i); });
     if (empties.length >= 2) {
-      state.myTeam[empties[0]] = JSON.parse(JSON.stringify(assistant.bestDuo.pickA.build));
-      state.myTeam[empties[1]] = JSON.parse(JSON.stringify(assistant.bestDuo.pickB.build));
+      state.myTeam[empties[0]] = { ...JSON.parse(JSON.stringify(assistant.bestDuo.pickA.build)), shiny: state.shinyView };
+      state.myTeam[empties[1]] = { ...JSON.parse(JSON.stringify(assistant.bestDuo.pickB.build)), shiny: state.shinyView };
       state.assistant.priorityRoles = null;
       saveState();
       renderAll();
@@ -1645,11 +1694,21 @@ function renderRecommendTab(panel, recs, assistant) {
       if (!pick) return;
       const emptyIdx = state.myTeam.findIndex((x) => !x);
       const targetIdx = emptyIdx !== -1 ? emptyIdx : 5;
-      state.myTeam[targetIdx] = JSON.parse(JSON.stringify(pick.build));
+      state.myTeam[targetIdx] = { ...JSON.parse(JSON.stringify(pick.build)), shiny: state.shinyView };
       state.assistant.priorityRoles = null;
       saveState();
       renderAll();
       showToast(`Added ${pick.species.name} (tailored set) to Slot ${targetIdx + 1}`);
+    });
+  });
+
+  // Bind 1-click jump to Shiny & Catch Lab for any recommended Pokémon
+  panel.querySelectorAll('[data-open-catch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.catchLab.speciesId = btn.dataset.openCatch;
+      state.activeTab = 'shiny';
+      saveState();
+      renderAll();
     });
   });
 
@@ -1673,6 +1732,357 @@ function renderRecommendTab(panel, recs, assistant) {
       renderAll();
       showToast(`Taught ${mr.move.name} to ${mon.name}`);
     });
+  });
+}
+
+// =========================================================================
+// TAB 5: SHINY SHOWCASE & CATCH RATE / BEST POKÉ BALL LAB
+// =========================================================================
+function renderShinyCatchTab(panel) {
+  const lab = state.catchLab || defaultCatchLabState();
+  const sp = getSpecies(lab.speciesId) || getSpecies('fluttermane');
+  const calc = evaluateCatchBalls(sp, lab);
+  const myActive = state.myTeam.filter(Boolean);
+  const onTeamIdx = state.myTeam.findIndex((m) => m && m.speciesId === sp.id);
+
+  const normalUrl = getSpriteUrl(sp, false);
+  const normalFb = getFallbackSpriteUrl(sp, false);
+  const shinyUrl = getSpriteUrl(sp, true);
+  const shinyFb = getFallbackSpriteUrl(sp, true);
+
+  const diffClass =
+    calc.difficulty.tone === 'danger' ? 'unanswered' :
+    calc.difficulty.tone === 'warn' ? 'shaky' : 'covered';
+
+  panel.innerHTML = `
+    <!-- Species Picker + Your Team Quick Strip -->
+    <div class="panel-card">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-card-title">✨ Shiny Form Viewer &amp; Best Pok&eacute; Ball Calculator</div>
+          <div class="panel-card-sub">Inspect any Pok&eacute;mon&rsquo;s shiny form side-by-side, see its official catch rate, and compute exact Gen 9 catch odds per Pok&eacute; Ball.</div>
+        </div>
+        <div class="field-group" style="min-width:240px;">
+          <input type="text" id="cl-species-search" class="vgc-input" value="${esc(sp.name)}" autocomplete="off" placeholder="Search any of 1,153 Pok&eacute;mon...">
+          <div class="ac-dropdown" id="cl-ac-species" style="display:none;"></div>
+        </div>
+      </div>
+
+      ${myActive.length ? `
+        <div>
+          <div class="field-label" style="margin-bottom:6px;">Quick-Inspect Your Team</div>
+          <div class="team-quick-pick">
+            ${myActive.map((m) => `
+              <button type="button" class="quick-mon-chip ${m.speciesId === sp.id ? 'active' : ''}" data-cl-pick="${esc(m.speciesId)}">
+                ${renderSprite(m.speciesId, m.name, true, true)}
+                <span>${esc(m.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- Side-by-Side Normal vs Shiny Showcase + Core Catch Stats -->
+    <div class="shiny-showcase-grid">
+      <div class="shiny-form-card">
+        <span class="field-label">Standard Form</span>
+        <img class="shiny-big-sprite" src="${esc(normalUrl)}" alt="${esc(sp.name)}"
+          onerror="if(!this.dataset.fb&&'${esc(normalFb)}'){this.dataset.fb='1';this.src='${esc(normalFb)}';}">
+        <div style="font-weight:700;font-size:1rem;">${esc(sp.name)}</div>
+        <div class="type-row" style="justify-content:center;">${sp.types.map(renderTypePill).join('')}</div>
+      </div>
+
+      <div class="shiny-form-card is-shiny">
+        <span class="field-label" style="color:#ffd166;">✨ Shiny Form</span>
+        <img class="shiny-big-sprite" src="${esc(shinyUrl)}" alt="Shiny ${esc(sp.name)}"
+          onerror="if(!this.dataset.fb&&'${esc(shinyFb)}'){this.dataset.fb='1';this.src='${esc(shinyFb)}';}">
+        <div style="font-weight:700;font-size:1rem;color:#ffe8a8;">✨ Shiny ${esc(sp.name)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          ${onTeamIdx !== -1 ? `
+            <button type="button" id="cl-toggle-team-shiny" class="vgc-btn vgc-btn-shiny vgc-btn-sm ${state.myTeam[onTeamIdx]?.shiny ? 'active' : ''}">
+              ${state.myTeam[onTeamIdx]?.shiny ? '✨ Shiny Active on Slot ' + (onTeamIdx + 1) : '✨ Set Slot ' + (onTeamIdx + 1) + ' Shiny'}
+            </button>
+          ` : `
+            <button type="button" id="cl-add-shiny-team" class="vgc-btn vgc-btn-primary vgc-btn-sm">
+              + Add Shiny to Team
+            </button>
+          `}
+        </div>
+      </div>
+
+      <div class="shiny-form-card" style="align-items:stretch;text-align:left;justify-content:space-between;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="field-label">Official Catch Profile</span>
+            <span class="status-badge ${diffClass}">${esc(calc.difficulty.label)}</span>
+          </div>
+          <div style="font-family:var(--vgc-font-display);font-size:1.75rem;font-weight:800;color:#ffe294;line-height:1.1;">
+            CR ${calc.catchRate} <span style="font-size:0.78rem;color:var(--vgc-text-muted);font-family:var(--vgc-font-sans);font-weight:500;">/ 255</span>
+          </div>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;font-size:0.78rem;color:var(--vgc-text-muted);">
+            <div>Base Speed: <strong style="color:var(--vgc-text);">${calc.baseSpeed}</strong> ${calc.baseSpeed >= 100 ? '<span style="color:#7ef2be;">(Fast Ball 4x!)</span>' : ''}</div>
+            <div>Weight: <strong style="color:var(--vgc-text);">${calc.weightKg} kg</strong> ${calc.weightKg >= 200 ? '<span style="color:#7ef2be;">(Heavy Ball bonus!)</span>' : ''}</div>
+            <div>Types: <strong style="color:var(--vgc-text);">${sp.types.join(' / ')}</strong> ${(sp.types.includes('Water') || sp.types.includes('Bug')) ? '<span style="color:#7ef2be;">(Net Ball 3.5x!)</span>' : ''}</div>
+          </div>
+        </div>
+
+        <div style="padding:10px;border-radius:10px;background:rgba(61,220,151,0.1);border:1px solid rgba(61,220,151,0.3);margin-top:8px;">
+          <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.7px;color:#7ef2be;font-weight:700;">Best Ball Right Now</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+            <img class="ball-icon" src="${esc(calc.bestOverall.sprite)}" alt="">
+            <div>
+              <strong style="font-size:0.88rem;">${esc(calc.bestOverall.name)}</strong>
+              <div style="font-size:0.74rem;color:#c9f6e2;"><strong>${calc.bestOverall.pct}%</strong> / throw &bull; ~${calc.bestOverall.avgThrows} avg</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Encounter Conditions Controls -->
+    <div class="panel-card">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-card-title">Encounter Conditions (Gen 8/9 Formula)</div>
+          <div class="panel-card-sub">Adjust HP, status, turn number, and environment to see exact throw probabilities for every Pok&eacute; Ball.</div>
+        </div>
+      </div>
+
+      <div class="catch-cond-grid">
+        <div class="field-group">
+          <label class="field-label">Target Remaining HP</label>
+          <select id="cl-hp" class="vgc-select">
+            <option value="1hp" ${lab.hpMode === '1hp' ? 'selected' : ''}>1 HP (False Swipe)</option>
+            <option value="20" ${lab.hpMode === '20' ? 'selected' : ''}>20% (Red HP)</option>
+            <option value="50" ${lab.hpMode === '50' ? 'selected' : ''}>50% (Yellow HP)</option>
+            <option value="100" ${lab.hpMode === '100' ? 'selected' : ''}>100% (Full HP — Turn 1)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Status Condition</label>
+          <select id="cl-status" class="vgc-select">
+            <option value="sleep" ${lab.status === 'sleep' ? 'selected' : ''}>Sleep / Freeze (2.5x)</option>
+            <option value="para" ${lab.status === 'para' ? 'selected' : ''}>Paralyze / Burn / Poison (1.5x)</option>
+            <option value="none" ${lab.status === 'none' ? 'selected' : ''}>None (1.0x)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Battle Turn # (Quick / Timer)</label>
+          <input type="number" id="cl-turn" class="vgc-input" min="1" max="30" value="${esc(lab.turn)}">
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field-group">
+            <label class="field-label">Foe Lv</label>
+            <input type="number" id="cl-target-lv" class="vgc-input" min="1" max="100" value="${esc(lab.targetLevel)}">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Your Lv</label>
+            <input type="number" id="cl-your-lv" class="vgc-input" min="1" max="100" value="${esc(lab.yourLevel)}">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:0.8rem;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="cl-night" ${lab.isNightOrCave ? 'checked' : ''}>
+          <span>Night / Cave (Dusk Ball 3x)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="cl-water" ${lab.isInWater ? 'checked' : ''}>
+          <span>In Water / Surfing (Dive Ball 3.5x)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="cl-caught" ${lab.alreadyCaught ? 'checked' : ''}>
+          <span>Already Registered in Pok&eacute;dex (Repeat Ball 3.5x)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Top 3 Summary Boxes (Best Overall / Best Shop / Shiny Collector Luxury) -->
+    <div class="bring-plan-grid">
+      <div class="bring-box">
+        <h4>#1 Best Odds Overall</h4>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="ball-icon" src="${esc(calc.bestOverall.sprite)}" alt="">
+          <div>
+            <strong>${esc(calc.bestOverall.name)}</strong> (${calc.bestOverall.pct}% / throw)
+            <div style="font-size:0.72rem;color:var(--vgc-text-muted);">Avg ${calc.bestOverall.avgThrows} throws &bull; 90% in ${calc.bestOverall.throws90}</div>
+          </div>
+        </div>
+      </div>
+      <div class="bring-box">
+        <h4>Best Shop / Practical Ball</h4>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="ball-icon" src="${esc(calc.bestPractical.sprite)}" alt="">
+          <div>
+            <strong>${esc(calc.bestPractical.name)}</strong> (${calc.bestPractical.pct}% / throw)
+            <div style="font-size:0.72rem;color:var(--vgc-text-muted);">Avg ${calc.bestPractical.avgThrows} throws &bull; 90% in ${calc.bestPractical.throws90}</div>
+          </div>
+        </div>
+      </div>
+      <div class="bring-box">
+        <h4>✨ Shiny Hunter (Luxury / Premier)</h4>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="ball-icon" src="${esc(calc.luxuryBall.sprite)}" alt="">
+          <div>
+            <strong>Luxury / Premier Ball</strong> (${calc.luxuryBall.pct}% / throw)
+            <div style="font-size:0.72rem;color:var(--vgc-text-muted);">Pack ~${calc.luxuryBall.throws90} balls for 90% odds</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Ranked Poké Ball Odds Table -->
+    <div class="panel-card">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-card-title">All Pok&eacute; Balls Ranked by Catch Probability</div>
+          <div class="panel-card-sub">Includes standard shop balls, Apriballs (Dream, Fast, Heavy, Level, Moon), and shiny-hunting collector balls (Luxury, Premier, Beast).</div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="cov-table">
+          <thead>
+            <tr>
+              <th>Pok&eacute; Ball</th>
+              <th>Type</th>
+              <th>Bonus</th>
+              <th style="text-align:left;">Catch % / Throw</th>
+              <th>Avg Throws</th>
+              <th>90% Odds</th>
+              <th style="text-align:left;">Condition Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${calc.balls.map((b, i) => `
+              <tr style="${i === 0 ? 'background:rgba(61,220,151,0.09);' : ''}">
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;font-weight:700;">
+                    <img class="ball-icon" src="${esc(b.sprite)}" alt="${esc(b.name)}">
+                    <span>${esc(b.name)}</span>
+                  </div>
+                </td>
+                <td><span class="meta-chip" style="font-size:0.66rem;text-transform:uppercase;">${esc(b.category)}</span></td>
+                <td style="font-weight:700;color:${b.active ? '#7ef2be' : 'var(--vgc-text-muted)'};">${b.heavyAdditive ? (b.heavyAdditive > 0 ? `+${b.heavyAdditive} CR` : `${b.heavyAdditive} CR`) : `${b.mult}x`}</td>
+                <td style="text-align:left;white-space:nowrap;">
+                  <span class="catch-bar-track"><span class="catch-bar-fill" style="width:${Math.min(100, b.pct)}%"></span></span>
+                  <strong style="color:${b.pct >= 75 ? '#7ef2be' : b.pct >= 30 ? '#ffe294' : '#ff99ab'};">${b.pct}%</strong>
+                </td>
+                <td>${b.avgThrows}</td>
+                <td>${b.throws90}</td>
+                <td style="text-align:left;color:var(--vgc-text-muted);font-size:0.74rem;">${esc(b.note)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  // Bind Species Search autocomplete
+  const spInp = panel.querySelector('#cl-species-search');
+  const spDrop = panel.querySelector('#cl-ac-species');
+  const showSp = () => {
+    const matches = searchSpecies(spInp.value, 14);
+    spDrop.innerHTML = matches.map((s) => `
+      <div class="ac-item" data-cl-sp="${esc(s.id)}">
+        <span style="display:flex;align-items:center;gap:7px;">
+          ${renderSprite(s.id, s.name, true, true)}
+          <strong>${esc(s.name)}</strong>
+        </span>
+        <span class="ac-item-sub">CR ${s.cr ?? 45}</span>
+      </div>
+    `).join('');
+    spDrop.style.display = matches.length ? 'block' : 'none';
+    spDrop.querySelectorAll('.ac-item').forEach((el) => {
+      el.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        state.catchLab.speciesId = el.dataset.clSp;
+        saveState();
+        renderAll();
+      });
+    });
+  };
+  spInp?.addEventListener('focus', showSp);
+  spInp?.addEventListener('input', showSp);
+  spInp?.addEventListener('blur', () => setTimeout(() => { if (spDrop) spDrop.style.display = 'none'; }, 140));
+
+  // Team quick-pick chips
+  panel.querySelectorAll('[data-cl-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.catchLab.speciesId = btn.dataset.clPick;
+      saveState();
+      renderAll();
+    });
+  });
+
+  // Toggle Shiny on Team or Add Shiny to Open Slot
+  panel.querySelector('#cl-toggle-team-shiny')?.addEventListener('click', () => {
+    if (onTeamIdx !== -1 && state.myTeam[onTeamIdx]) {
+      state.myTeam[onTeamIdx].shiny = !state.myTeam[onTeamIdx].shiny;
+      saveState();
+      renderAll();
+      showToast(`${state.myTeam[onTeamIdx].name} shiny ${state.myTeam[onTeamIdx].shiny ? 'enabled' : 'disabled'}`);
+    }
+  });
+
+  panel.querySelector('#cl-add-shiny-team')?.addEventListener('click', () => {
+    const emptyIdx = state.myTeam.findIndex((x) => !x);
+    const targetIdx = emptyIdx !== -1 ? emptyIdx : 5;
+    const build = createBuildFromSpecies(sp, { shiny: true });
+    if (build) {
+      state.myTeam[targetIdx] = build;
+      saveState();
+      renderAll();
+      showToast(`Added ✨ Shiny ${sp.name} to Slot ${targetIdx + 1}`);
+    }
+  });
+
+  // Condition controls
+  panel.querySelector('#cl-hp')?.addEventListener('change', (e) => {
+    state.catchLab.hpMode = e.target.value;
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-status')?.addEventListener('change', (e) => {
+    state.catchLab.status = e.target.value;
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-turn')?.addEventListener('change', (e) => {
+    state.catchLab.turn = Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 1));
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-target-lv')?.addEventListener('change', (e) => {
+    state.catchLab.targetLevel = Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 50));
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-your-lv')?.addEventListener('change', (e) => {
+    state.catchLab.yourLevel = Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 100));
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-night')?.addEventListener('change', (e) => {
+    state.catchLab.isNightOrCave = e.target.checked;
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-water')?.addEventListener('change', (e) => {
+    state.catchLab.isInWater = e.target.checked;
+    saveState();
+    renderActiveTab();
+  });
+  panel.querySelector('#cl-caught')?.addEventListener('change', (e) => {
+    state.catchLab.alreadyCaught = e.target.checked;
+    saveState();
+    renderActiveTab();
   });
 }
 
@@ -1725,17 +2135,32 @@ function renderActiveTab() {
     : assistant.singlePicks.length ? `${assistant.singlePicks.length} picks` : '';
   recBadge.className = `tab-badge ${assistant.openSlots > 0 ? 'good' : ''}`;
 
+  const shinyBadge = document.getElementById('tab-badge-shiny');
+  if (shinyBadge) {
+    const curSp = getSpecies(state.catchLab?.speciesId);
+    shinyBadge.textContent = curSp ? `CR ${curSp.cr ?? 45}` : '';
+    shinyBadge.className = 'tab-badge';
+  }
+
   if (state.activeTab === 'casual') renderCasualTab(panel);
   else if (state.activeTab === 'coverage') renderCoverageTab(panel, coverage);
   else if (state.activeTab === 'matchup') renderMatchupTab(panel);
   else if (state.activeTab === 'meta') renderMetaTab(panel, metaBench);
   else if (state.activeTab === 'recommend') renderRecommendTab(panel, recs, assistant);
+  else if (state.activeTab === 'shiny') renderShinyCatchTab(panel);
 }
 
 function renderAll() {
   const myCount = state.myTeam.filter(Boolean).length;
   document.getElementById('my-team-count').textContent = `${myCount} / 6 Slots`;
   renderRosterGrid(document.getElementById('my-team-slots'), state.myTeam, 'my');
+
+  // Sync Shiny View button
+  const shinyBtn = document.getElementById('btn-shiny-toggle');
+  if (shinyBtn) {
+    shinyBtn.classList.toggle('active', Boolean(state.shinyView));
+    shinyBtn.textContent = state.shinyView ? '✨ Shiny View: ON' : '✨ Shiny View';
+  }
 
   // Sync active tab UI
   document.querySelectorAll('.vgc-tab').forEach((btn) => {
@@ -1744,8 +2169,8 @@ function renderAll() {
     btn.setAttribute('aria-selected', String(active));
   });
 
-  // Sync format buttons
-  document.querySelectorAll('.fmt-btn').forEach((btn) => {
+  // Sync global format buttons
+  document.querySelectorAll('.fmt-btn[data-format]').forEach((btn) => {
     btn.classList.toggle('active', (btn.dataset.format === 'doubles') === state.doubles);
   });
 
@@ -1753,6 +2178,13 @@ function renderAll() {
 }
 
 // Global event listeners
+document.getElementById('btn-shiny-toggle')?.addEventListener('click', () => {
+  state.shinyView = !state.shinyView;
+  saveState();
+  renderAll();
+  showToast(state.shinyView ? '✨ Shiny View enabled for Your Team' : 'Switched back to Standard View');
+});
+
 document.querySelectorAll('.vgc-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.activeTab = btn.dataset.tab;
@@ -1761,7 +2193,7 @@ document.querySelectorAll('.vgc-tab').forEach((btn) => {
   });
 });
 
-document.querySelectorAll('.fmt-btn').forEach((btn) => {
+document.querySelectorAll('.fmt-btn[data-format]').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.doubles = btn.dataset.format === 'doubles';
     saveState();

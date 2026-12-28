@@ -65,6 +65,8 @@ export function parseShowdownPaste(text) {
         if (!Number.isNaN(lv)) overrides.level = Math.max(1, Math.min(100, lv));
       } else if (/^Tera Type:/i.test(line)) {
         overrides.teraType = line.replace(/^Tera Type:/i, '').trim();
+      } else if (/^Shiny:\s*Yes/i.test(line)) {
+        overrides.shiny = true;
       } else if (/^EVs:/i.test(line)) {
         hasEvs = true;
         const parts = line.replace(/^EVs:/i, '').split('/');
@@ -116,6 +118,7 @@ export function exportShowdownPaste(team) {
       lines.push(mon.item ? `${mon.name} @ ${mon.item}` : mon.name);
       if (mon.ability) lines.push(`Ability: ${mon.ability}`);
       if (mon.level && mon.level !== 100) lines.push(`Level: ${mon.level}`);
+      if (mon.shiny) lines.push('Shiny: Yes');
       if (mon.teraType) lines.push(`Tera Type: ${mon.teraType}`);
 
       const evParts = Object.entries(STAT_MAP)
