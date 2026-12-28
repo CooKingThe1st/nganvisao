@@ -11,13 +11,15 @@ import {
   TYPE_COLORS,
 } from './engine/dexIndex.js';
 import { getActiveTypes } from './engine/typeChart.js';
-import { evaluateMatchup } from './engine/battleCalc.js';
+import { evaluateMatchup, evaluateMove } from './engine/battleCalc.js';
 import {
   analyzeMatchupGrid,
   analyzeMetaBenchmark,
   analyzeTypeCoverage,
   generateRecommendations,
 } from './engine/teamAnalyzer.js';
+import { evaluateCasualEncounter } from './engine/casualCalc.js';
+import { ROLE_META, runDraftAssistant } from './engine/draftAssistant.js';
 import {
   SAMPLE_OPPONENT_TEAMS,
   SAMPLE_TEAMS,
@@ -50,6 +52,59 @@ const CUSTOM_EDGE_PRESETS = [
   { label: 'Porygon2 + Eviolite', speciesId: 'porygon2', ability: 'Download', item: 'Eviolite', teraType: 'Flying', teraActive: false },
 ];
 
+const CASUAL_PRESETS = [
+  {
+    label: 'Lv.50 Garchomp (Single)',
+    mode: 'single',
+    foes: [
+      { speciesId: 'garchomp', name: 'Garchomp', level: 50, types: ['Dragon', 'Ground'], ability: 'Rough Skin' },
+      { speciesId: 'gyarados', name: 'Gyarados', level: 50, types: ['Water', 'Flying'], ability: 'Intimidate' },
+    ],
+  },
+  {
+    label: 'ROM Hack: Bug/Dragon Flygon',
+    mode: 'single',
+    foes: [
+      { speciesId: 'flygon', name: 'Flygon', level: 52, types: ['Bug', 'Dragon'], ability: 'Levitate' },
+      { speciesId: 'magnezone', name: 'Magnezone', level: 52, types: ['Electric', 'Steel'], ability: 'Levitate' },
+    ],
+  },
+  {
+    label: 'Double: Gyarados + Magnezone',
+    mode: 'double',
+    foes: [
+      { speciesId: 'gyarados', name: 'Gyarados', level: 50, types: ['Water', 'Flying'], ability: 'Intimidate' },
+      { speciesId: 'magnezone', name: 'Magnezone', level: 50, types: ['Electric', 'Steel'], ability: 'Sturdy' },
+    ],
+  },
+  {
+    label: 'ROM Hack Double: Fairy/Dragon + Fire/Electric',
+    mode: 'double',
+    foes: [
+      { speciesId: 'milotic', name: 'Milotic', level: 55, types: ['Water', 'Fairy'], ability: 'Marvel Scale' },
+      { speciesId: 'electivire', name: 'Electivire', level: 55, types: ['Electric', 'Fighting'], ability: 'Motor Drive' },
+    ],
+  },
+];
+
+function defaultCasualState() {
+  return {
+    mode: 'single',
+    foes: [
+      { speciesId: 'garchomp', name: 'Garchomp', level: 50, types: ['Dragon', 'Ground'], ability: 'Rough Skin' },
+      { speciesId: 'magnezone', name: 'Magnezone', level: 50, types: ['Electric', 'Steel'], ability: 'Sturdy' },
+    ],
+  };
+}
+
+function defaultAssistantState() {
+  return {
+    priorityRoles: null, // null = auto-track all currently missing roles
+    includeFullDex: true,
+    allowRestricted: false,
+  };
+}
+
 // Reactive application state
 const state = loadInitialState();
 
@@ -66,6 +121,8 @@ function loadInitialState() {
           doubles: parsed.doubles !== undefined ? parsed.doubles : true,
           metaFilter: parsed.metaFilter || 'all',
           metaSearch: '',
+          casual: parsed.casual || defaultCasualState(),
+          assistant: { ...defaultAssistantState(), ...(parsed.assistant || {}) },
           customTarget: parsed.customTarget || {
             speciesId: 'magnezone',
             name: 'Magnezone',
@@ -90,6 +147,8 @@ function loadInitialState() {
     doubles: true,
     metaFilter: 'all',
     metaSearch: '',
+    casual: defaultCasualState(),
+    assistant: defaultAssistantState(),
     customTarget: {
       speciesId: 'magnezone',
       name: 'Magnezone',
@@ -119,6 +178,8 @@ function saveState() {
         activeTab: state.activeTab,
         doubles: state.doubles,
         metaFilter: state.metaFilter,
+        casual: state.casual,
+        assistant: state.assistant,
         customTarget: state.customTarget,
       })
     );
@@ -356,14 +417,18 @@ function renderCoverageTab(panel, coverage) {
           <div class="panel-card-sub">
             Offense Split: <strong>${coverage.roles.physicalCount} Physical</strong> / <strong>${coverage.roles.specialCount} Special</strong> &bull;
             Protect/Detect on <strong>${coverage.roles.protectCount}/${coverage.roles.teamSize}</strong> slots
+            ${coverage.roles.checklist.some((r) => !r.ok) ? '&bull; Click any Missing role to ask the Draft Assistant!' : ''}
           </div>
         </div>
+        <button type="button" id="btn-open-assistant-from-roles" class="vgc-btn vgc-btn-primary vgc-btn-sm">
+          ✨ Ask Draft Assistant${6 - myActive.length > 0 ? ` (${6 - myActive.length} Open Slot${6 - myActive.length > 1 ? 's' : ''})` : ''}
+        </button>
       </div>
       <div class="role-grid">
         ${coverage.roles.checklist.map((r) => `
-          <div class="role-item ${r.ok ? 'ok' : 'missing'}" title="${esc(r.providers.join(', '))}">
+          <div class="role-item ${r.ok ? 'ok' : 'missing'}" ${!r.ok ? `data-missing-role-jump="${esc(r.key)}"` : ''} title="${esc(r.ok ? r.providers.join(', ') : `Click to find a Pokémon with ${r.label}`)}">
             <span>${esc(r.label)}</span>
-            <span class="role-status">${r.ok ? `✓ ${r.providers.length}` : 'Missing'}</span>
+            <span class="role-status">${r.ok ? `✓ ${r.providers.length}` : 'Missing &rarr;'}</span>
           </div>
         `).join('')}
       </div>
@@ -576,6 +641,385 @@ function renderCoverageTab(panel, coverage) {
     row.addEventListener('click', () => {
       const entry = coverage.edgeCombos[Number(row.dataset.edgeRow)];
       if (entry?.bestMatchup) openMatchupBreakdownModal(modalRoot, entry.bestMatchup);
+    });
+  });
+
+  // Jump from Role Checklist straight into Draft Assistant
+  panel.querySelector('#btn-open-assistant-from-roles')?.addEventListener('click', () => {
+    state.assistant.priorityRoles = null; // Auto-select all currently missing roles
+    state.activeTab = 'recommend';
+    saveState();
+    renderAll();
+  });
+
+  panel.querySelectorAll('[data-missing-role-jump]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const roleKey = el.dataset.missingRoleJump;
+      state.assistant.priorityRoles = [roleKey];
+      state.activeTab = 'recommend';
+      saveState();
+      renderAll();
+      showToast('Draft Assistant focused on selected missing role');
+    });
+  });
+}
+
+// =========================================================================
+// TAB 0: CASUAL BATTLE HELPER (1v1 / 2v2 + ROM-HACK TYPE OVERRIDES)
+// =========================================================================
+function renderCasualTab(panel) {
+  const myActive = state.myTeam.filter(Boolean);
+  const casual = state.casual || defaultCasualState();
+  const isDouble = casual.mode === 'double';
+  const encounter = evaluateCasualEncounter(state.myTeam, casual.foes, { mode: casual.mode });
+
+  const renderFoeEditorCard = (foeSpec, idx) => {
+    const sp = getSpecies(foeSpec.speciesId) || getSpecies('pikachu');
+    const types = Array.isArray(foeSpec.types) && foeSpec.types.length ? foeSpec.types : [...sp.types];
+    const type1 = types[0] || sp.types[0] || 'Normal';
+    const type2 = types[1] || '';
+    const isModified =
+      (type2 ? [type1, type2] : [type1]).length !== sp.types.length ||
+      type1 !== sp.types[0] ||
+      (type2 || '') !== (sp.types[1] || '');
+
+    return `
+      <div class="casual-foe-card ${isModified ? 'rom-modified' : ''}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            ${renderSprite(sp.id, sp.name)}
+            <div style="min-width:0;">
+              <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:var(--vgc-cyan);font-weight:700;">
+                ${isDouble ? `Opposing Slot ${idx === 0 ? 'A' : 'B'}` : 'Opposing Pok\u00e9mon'}
+              </div>
+              <div style="font-weight:700;font-size:0.96rem;">${esc(sp.name)} <span class="lv-tag">Lv.${foeSpec.level || 50}</span></div>
+              <div class="type-row">
+                ${renderTypePill(type1)}
+                ${type2 ? renderTypePill(type2) : ''}
+                ${isModified ? `<span class="rom-badge">ROM Hack Type</span>` : ''}
+              </div>
+            </div>
+          </div>
+          ${isModified ? `<button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-casual-reset-types="${idx}">Reset Types</button>` : ''}
+        </div>
+
+        <div class="form-grid" style="gap:9px;">
+          <div class="field-group">
+            <label class="field-label">Pok&eacute;mon Name</label>
+            <input type="text" class="vgc-input" id="cf-species-${idx}" value="${esc(sp.name)}" autocomplete="off" placeholder="Type any species...">
+            <div class="ac-dropdown" id="cf-ac-species-${idx}" style="display:none;"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Level (1&ndash;100)</label>
+            <input type="number" class="vgc-input" id="cf-level-${idx}" min="1" max="100" value="${esc(foeSpec.level || 50)}">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Type 1 (Editable for ROM Hacks)</label>
+            <select class="vgc-select" id="cf-type1-${idx}">
+              ${ALL_TYPES.map((t) => `<option value="${t}" ${type1 === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Type 2 (Optional)</label>
+            <select class="vgc-select" id="cf-type2-${idx}">
+              <option value="" ${!type2 ? 'selected' : ''}>None (Mono-Type)</option>
+              ${ALL_TYPES.filter((t) => t !== type1).map((t) => `<option value="${t}" ${type2 === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Assumed Ability (Optional &mdash; Unknown Moveset / No Held Item)</label>
+          <select class="vgc-select" id="cf-ability-${idx}">
+            <option value="" ${!foeSpec.ability ? 'selected' : ''}>Unknown / Neutral Ability</option>
+            ${sp.ab.map((a) => `<option value="${esc(a)}" ${foeSpec.ability === a ? 'selected' : ''}>${esc(a)} (Native)</option>`).join('')}
+            ${['Levitate', 'Flash Fire', 'Water Absorb', 'Storm Drain', 'Volt Absorb', 'Lightning Rod', 'Sap Sipper', 'Earth Eater', 'Thick Fat', 'Wonder Guard']
+              .filter((a) => !sp.ab.includes(a))
+              .map((a) => `<option value="${esc(a)}" ${foeSpec.ability === a ? 'selected' : ''}>${esc(a)} (ROM Hack / Custom)</option>`)
+              .join('')}
+          </select>
+        </div>
+      </div>
+    `;
+  };
+
+  let heroHtml = '';
+  if (!myActive.length) {
+    heroHtml = `<div class="panel-card empty-state">Add Pok&eacute;mon to <strong>Your Team</strong> above to see which Pok&eacute;mon and move to click in this encounter.</div>`;
+  } else if (!isDouble && encounter.bestSingle) {
+    const top = encounter.bestSingle;
+    const vs = top.vsFoes[0];
+    const bm = vs.bestMove;
+    heroHtml = `
+      <div class="casual-hero">
+        <div class="casual-hero-title">Best Play for This Single Battle</div>
+        <div class="casual-action-grid">
+          <div class="casual-action-box">
+            ${renderSprite(top.mon.speciesId, top.mon.name)}
+            <div style="min-width:0;">
+              <div style="font-size:0.72rem;color:var(--vgc-text-muted);text-transform:uppercase;font-weight:700;">Send Out</div>
+              <div style="font-size:1.05rem;font-weight:800;">${esc(top.mon.name)} <span class="lv-tag">Lv.${top.mon.level || 50}</span></div>
+              <div style="margin-top:4px;"><span class="safety-pill ${vs.safetyTone}">${esc(vs.safetyLabel)}</span></div>
+            </div>
+          </div>
+          <div class="casual-action-box">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:0.72rem;color:var(--vgc-text-muted);text-transform:uppercase;font-weight:700;">Best Move to Click</div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+                ${bm ? renderTypePill(bm.moveType) : ''}
+                <strong style="font-size:1.02rem;color:#fff;">${bm ? esc(bm.move.name) : 'No Damaging Move'}</strong>
+                ${bm && !bm.blockedBy ? `<span class="count-pill">${bm.minPct}&ndash;${bm.maxPct}% (${esc(bm.koText)})</span>` : ''}
+              </div>
+              <div style="font-size:0.75rem;color:var(--vgc-text-muted);margin-top:5px;">
+                ${vs.speedStatus === 'faster' ? `⚡ Outspeeds (${vs.myStats.effSpe} vs ${vs.foeStats.effSpe})` : vs.speedStatus === 'slower' ? `🐢 Slower (${vs.myStats.effSpe} vs ${vs.foeStats.effSpe})` : `⚖ Speed Tie (${vs.myStats.effSpe})`}
+                &bull; Foe moveset unknown (estimated from ${encounter.foes[0].types.join('/')} STAB)
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (isDouble && encounter.bestDoublePair) {
+    const dp = encounter.bestDoublePair;
+    heroHtml = `
+      <div class="casual-hero">
+        <div class="casual-hero-title">Best 2-Pok&eacute;mon Pair &amp; Turn-1 Moves for This Double Battle</div>
+        <div class="casual-action-grid">
+          <div class="casual-action-box">
+            ${renderSprite(dp.leadA.mon.speciesId, dp.leadA.mon.name)}
+            <div style="min-width:0;">
+              <div style="font-size:0.7rem;color:var(--vgc-cyan);text-transform:uppercase;font-weight:700;">Partner 1 &bull; ${esc(dp.leadA.mon.name)}</div>
+              <div style="font-size:0.86rem;font-weight:700;margin-top:3px;">${esc(dp.actionA.summary)}</div>
+              <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">
+                ${dp.leadA.vsFoes.map((v, fi) => `<span class="safety-pill ${v.safetyTone}">vs ${esc(encounter.foes[fi].name)}: ${esc(v.safetyTone === 'safe' ? 'Safe' : v.safetyTone === 'danger' ? 'Watch STAB' : 'Neutral')}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="casual-action-box">
+            ${renderSprite(dp.leadB.mon.speciesId, dp.leadB.mon.name)}
+            <div style="min-width:0;">
+              <div style="font-size:0.7rem;color:var(--vgc-cyan);text-transform:uppercase;font-weight:700;">Partner 2 &bull; ${esc(dp.leadB.mon.name)}</div>
+              <div style="font-size:0.86rem;font-weight:700;margin-top:3px;">${esc(dp.actionB.summary)}</div>
+              <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">
+                ${dp.leadB.vsFoes.map((v, fi) => `<span class="safety-pill ${v.safetyTone}">vs ${esc(encounter.foes[fi].name)}: ${esc(v.safetyTone === 'safe' ? 'Safe' : v.safetyTone === 'danger' ? 'Watch STAB' : 'Neutral')}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+        ${dp.utilNotes.length ? `<div style="font-size:0.76rem;color:#c9f6e2;"><strong>Doubles Synergy:</strong> ${dp.utilNotes.map(esc).join(' &bull; ')}</div>` : ''}
+      </div>
+    `;
+  } else if (isDouble && myActive.length === 1) {
+    heroHtml = `<div class="panel-card empty-state">Add at least <strong>2 Pok&eacute;mon</strong> to Your Team to get Double Battle lead-pair advice (showing single-slot ratings below).</div>`;
+  }
+
+  panel.innerHTML = `
+    <!-- Mode Switch + Quick Presets -->
+    <div class="panel-card">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-card-title">Casual / Playthrough &amp; ROM-Hack Battle Helper</div>
+          <div class="panel-card-sub">Enter just the opposing Pok&eacute;mon&rsquo;s <strong>name and level</strong> (no moveset or item needed). Edit its types freely for ROM hacks!</div>
+        </div>
+        <div class="format-toggle" role="group" aria-label="Casual Battle Type">
+          <button type="button" class="fmt-btn ${!isDouble ? 'active' : ''}" data-casual-mode="single">Single Battle (1 Foe)</button>
+          <button type="button" class="fmt-btn ${isDouble ? 'active' : ''}" data-casual-mode="double">Double Battle (2 Foes)</button>
+        </div>
+      </div>
+
+      <div class="preset-pills">
+        ${CASUAL_PRESETS.map((p, i) => `<button type="button" class="preset-pill" data-casual-preset="${i}">${esc(p.label)}</button>`).join('')}
+      </div>
+
+      <div class="casual-foes-grid">
+        ${renderFoeEditorCard(casual.foes[0], 0)}
+        ${isDouble ? renderFoeEditorCard(casual.foes[1], 1) : ''}
+      </div>
+    </div>
+
+    ${heroHtml}
+
+    ${myActive.length ? `
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div>
+            <div class="panel-card-title">Your Team Ranked for This Encounter</div>
+            <div class="panel-card-sub">Ordered from best counter to riskiest switch-in. Click any row to see all 4 moves &amp; estimated incoming STAB damage.</div>
+          </div>
+        </div>
+        <div class="casual-rank-list">
+          ${encounter.rankings.map((entry, rIdx) => {
+            const primary = entry.vsFoes[entry.bestTargetIdx];
+            const rowClass = primary.verdict === 'best' ? 'rank-best' : primary.verdict === 'avoid' ? 'rank-avoid' : '';
+            return `
+              <div class="casual-rank-row ${rowClass}" data-casual-inspect="${rIdx}">
+                <div class="rank-num">#${rIdx + 1}</div>
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                  ${renderSprite(entry.mon.speciesId, entry.mon.name, true)}
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:0.86rem;">${esc(entry.mon.name)} <span class="lv-tag">Lv.${entry.mon.level || 50}</span></div>
+                    <div class="type-row">${getActiveTypes(entry.mon).map(renderTypePill).join('')}</div>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  ${entry.vsFoes.map((v, fi) => {
+                    const bm = v.bestMove;
+                    return `
+                      <div style="font-size:0.76rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                        ${isDouble ? `<span style="color:var(--vgc-cyan);font-weight:700;">vs ${esc(encounter.foes[fi].name)}:</span>` : ''}
+                        <strong>${bm ? `${esc(bm.move.name)} (${bm.minPct}–${bm.maxPct}% ${esc(bm.koText)})` : 'No damaging hit'}</strong>
+                        <span style="color:var(--vgc-text-muted);">${v.speedStatus === 'faster' ? '⚡' : v.speedStatus === 'slower' ? '🐢' : '⚖'}</span>
+                        <span class="safety-pill ${v.safetyTone}">${esc(v.safetyLabel)}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                  ${entry.bestSpread ? `
+                    <div style="font-size:0.72rem;color:#a8f8ff;">
+                      Spread: <strong>${esc(entry.bestSpread.move.name)}</strong> (${Math.round(entry.bestSpread.hitA.avgPct)}% / ${Math.round(entry.bestSpread.hitB.avgPct)}%)${entry.bestSpread.hitsPartner ? ' ⚠ hits ally' : ''}
+                    </div>
+                  ` : ''}
+                </div>
+
+                <span class="status-badge ${primary.verdict === 'best' || primary.verdict === 'good' ? 'covered' : primary.verdict === 'ok' ? 'shaky' : 'unanswered'}">
+                  ${esc(primary.verdictLabel)}
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  // Bind mode switch
+  panel.querySelectorAll('[data-casual-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.casual.mode = btn.dataset.casualMode;
+      saveState();
+      renderAll();
+    });
+  });
+
+  // Bind presets
+  panel.querySelectorAll('[data-casual-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = CASUAL_PRESETS[Number(btn.dataset.casualPreset)];
+      state.casual = {
+        mode: p.mode,
+        foes: p.foes.map((f) => ({ ...f, types: [...f.types] })),
+      };
+      saveState();
+      renderAll();
+      showToast(`Loaded: ${p.label}`);
+    });
+  });
+
+  // Bind foe card editors (0 and optionally 1)
+  const foeCount = isDouble ? 2 : 1;
+  for (let idx = 0; idx < foeCount; idx++) {
+    const spInp = panel.querySelector(`#cf-species-${idx}`);
+    const spDrop = panel.querySelector(`#cf-ac-species-${idx}`);
+    const showSp = () => {
+      const matches = searchSpecies(spInp.value, 12);
+      spDrop.innerHTML = matches.map((s) => `
+        <div class="ac-item" data-cf-sp="${esc(s.id)}">
+          <strong>${esc(s.name)}</strong>
+          <span>${s.types.map(renderTypePill).join(' ')}</span>
+        </div>
+      `).join('');
+      spDrop.style.display = matches.length ? 'block' : 'none';
+      spDrop.querySelectorAll('.ac-item').forEach((el) => {
+        el.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const chosen = getSpecies(el.dataset.cfSp);
+          if (chosen) {
+            state.casual.foes[idx] = {
+              speciesId: chosen.id,
+              name: chosen.name,
+              level: state.casual.foes[idx].level || 50,
+              types: [...chosen.types],
+              ability: chosen.ab[0] || '',
+            };
+            saveState();
+            renderAll();
+          }
+        });
+      });
+    };
+    spInp?.addEventListener('focus', showSp);
+    spInp?.addEventListener('input', showSp);
+    spInp?.addEventListener('blur', () => setTimeout(() => { if (spDrop) spDrop.style.display = 'none'; }, 140));
+
+    panel.querySelector(`#cf-level-${idx}`)?.addEventListener('change', (e) => {
+      state.casual.foes[idx].level = Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 50));
+      saveState();
+      renderAll();
+    });
+
+    panel.querySelector(`#cf-type1-${idx}`)?.addEventListener('change', (e) => {
+      const t1 = e.target.value;
+      const curT2 = state.casual.foes[idx].types?.[1];
+      state.casual.foes[idx].types = curT2 && curT2 !== t1 ? [t1, curT2] : [t1];
+      saveState();
+      renderAll();
+    });
+
+    panel.querySelector(`#cf-type2-${idx}`)?.addEventListener('change', (e) => {
+      const t1 = state.casual.foes[idx].types?.[0] || 'Normal';
+      const t2 = e.target.value;
+      state.casual.foes[idx].types = t2 && t2 !== t1 ? [t1, t2] : [t1];
+      saveState();
+      renderAll();
+    });
+
+    panel.querySelector(`#cf-ability-${idx}`)?.addEventListener('change', (e) => {
+      state.casual.foes[idx].ability = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    panel.querySelector(`[data-casual-reset-types="${idx}"]`)?.addEventListener('click', () => {
+      const sp = getSpecies(state.casual.foes[idx].speciesId);
+      if (sp) {
+        state.casual.foes[idx].types = [...sp.types];
+        saveState();
+        renderAll();
+        showToast(`Reset ${sp.name} to standard ${sp.types.join('/')} typing`);
+      }
+    });
+  }
+
+  // Click any ranked team row to inspect all 4 moves vs the foe
+  panel.querySelectorAll('[data-casual-inspect]').forEach((row) => {
+    row.addEventListener('click', () => {
+      const entry = encounter.rankings[Number(row.dataset.casualInspect)];
+      if (!entry) return;
+      const vs = entry.vsFoes[entry.bestTargetIdx];
+      // Adapt casual result into breakdown modal shape
+      openMatchupBreakdownModal(modalRoot, {
+        myMon: vs.myMon,
+        oppMon: { ...vs.foeBuild, item: 'Unknown (Casual)' },
+        myStats: vs.myStats,
+        oppStats: vs.foeStats,
+        speedStatus: vs.speedStatus,
+        myMoves: vs.myMoves,
+        oppMoves: vs.foeBuild.virtualStabMoves
+          .map((vm) => {
+            const r = evaluateMove(vs.foeBuild, vs.myMon, vm, { doubles: false });
+            if (r) r.notes = ['Moveset unknown in Casual Mode — estimated 85 BP STAB', ...r.notes];
+            return r;
+          })
+          .filter(Boolean),
+        verdictLabel: vs.verdictLabel,
+        verdict: vs.verdict === 'best' ? 'win' : vs.verdict === 'good' ? 'favorable' : vs.verdict === 'ok' ? 'even' : 'loss',
+        edgeCallouts: vs.foeBuild.isTypeModified
+          ? [`ROM Hack Type Override active: ${vs.foeBuild.types.join('/')}`]
+          : [],
+      });
     });
   });
 }
@@ -884,21 +1328,119 @@ function renderMetaTab(panel, metaBench) {
 }
 
 // =========================================================================
-// TAB 4: SLOT & MOVE RECOMMENDER
+// TAB 4: SMART DRAFT ASSISTANT & MOVE RECOMMENDER
 // =========================================================================
-function renderRecommendTab(panel, recs) {
+function renderRecommendTab(panel, recs, assistant) {
   const myActive = state.myTeam.filter(Boolean);
-  const openSlots = 6 - myActive.length;
+  const openSlots = assistant.openSlots;
+  const activeRoleSet = new Set(assistant.activePriorityRoles);
+  const missingRoleSet = new Set(assistant.missingRoleKeys);
+  const topPick = assistant.singlePicks[0] || null;
 
   panel.innerHTML = `
-    <!-- Gap Diagnosis Summary -->
+    <!-- Interactive Smart Draft Assistant -->
+    <div class="assistant-banner">
+      <div class="panel-card-header" style="margin-bottom:0;">
+        <div>
+          <div class="panel-card-title">✨ Smart Remaining-Slot Draft Assistant</div>
+          <div class="panel-card-sub">
+            ${openSlots > 0
+              ? `You have <strong>${myActive.length}/6 slots filled</strong> (${openSlots} open slot${openSlots > 1 ? 's' : ''}) and <strong>${assistant.missingRoleKeys.length} missing VGC ${assistant.missingRoleKeys.length === 1 ? 'role' : 'roles'}</strong>.`
+              : `Full 6/6 team — showing top high-compression swap picks to patch remaining gaps.`}
+            ${topPick
+              ? ` Top single-slot advisor pick: <strong>${esc(topPick.species.name)}</strong> (${topPick.activeRoleHits.length ? `fills ${topPick.activeRoleHits.map((r) => esc(r.short)).join(', ')}` : 'best overall synergy'}).`
+              : ''}
+          </div>
+        </div>
+        <div class="vgc-toolbar">
+          <div class="format-toggle" role="group" aria-label="Search Pool">
+            <button type="button" class="fmt-btn ${state.assistant.includeFullDex ? 'active' : ''}" data-asst-dex="full">Full Gen 9 Dex</button>
+            <button type="button" class="fmt-btn ${!state.assistant.includeFullDex ? 'active' : ''}" data-asst-dex="meta">VGC Staples</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;cursor:pointer;">
+            <input type="checkbox" id="asst-restricted" ${state.assistant.allowRestricted ? 'checked' : ''}>
+            <span>Allow Restricted</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <span class="field-label">Prioritize Roles for Remaining Slot${openSlots > 1 ? 's' : ''} (Click to toggle)</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" id="asst-focus-missing">Auto: All Missing (${assistant.missingRoleKeys.length})</button>
+            <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" id="asst-focus-all">Select All 8</button>
+          </div>
+        </div>
+        <div class="role-toggle-grid">
+          ${ROLE_META.map((r) => {
+            const isSelected = activeRoleSet.has(r.key);
+            const isMissing = missingRoleSet.has(r.key);
+            return `
+              <button type="button" class="role-toggle-chip ${isSelected ? 'active' : ''} ${!isMissing ? 'already-ok' : ''}" data-asst-role="${esc(r.key)}">
+                <span>${isSelected ? '✓' : '+'}</span>
+                <span>${esc(r.short)}</span>
+                <span style="font-size:0.65rem;opacity:0.75;">${isMissing ? '(Missing)' : '(Have)'}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      ${assistant.bestDuo && openSlots >= 2 ? `
+        <div class="duo-card">
+          <div class="panel-card-header" style="margin-bottom:0;">
+            <div>
+              <div class="panel-card-title" style="color:var(--vgc-green);">
+                Best 2-Slot Combo for Slots ${state.myTeam.findIndex((x) => !x) + 1} &amp; ${state.myTeam.findIndex((x, idx) => !x && idx > state.myTeam.findIndex((y) => !y)) + 1}
+              </div>
+              <div class="panel-card-sub">
+                Role coverage jumps from <strong>${assistant.rolesCoveredBefore}/${assistant.rolesTotal}</strong> &rarr;
+                <strong style="color:var(--vgc-green);">${Math.min(assistant.rolesTotal, assistant.rolesCoveredBefore + assistant.bestDuo.combinedRoles.length)}/${assistant.rolesTotal}</strong> together!
+              </div>
+            </div>
+            <button type="button" id="btn-apply-duo" class="vgc-btn vgc-btn-primary vgc-btn-sm">+ Fill Both Open Slots</button>
+          </div>
+
+          <div class="duo-pair-row">
+            ${[assistant.bestDuo.pickA, assistant.bestDuo.pickB].map((pick, pIdx) => `
+              <div class="duo-mon-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    ${renderSprite(pick.species.id, pick.species.name, true)}
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;">${esc(pick.species.name)}</div>
+                      <div class="type-row">${pick.species.types.map(renderTypePill).join('')}</div>
+                    </div>
+                  </div>
+                  <span class="meta-origin-tag ${pick.isMeta ? '' : 'specialist'}">${pick.isMeta ? 'VGC Meta' : 'Role Pick'}</span>
+                </div>
+                <div style="font-size:0.72rem;color:var(--vgc-text-muted);">
+                  ${esc(pick.build.ability)} • ${esc(pick.build.item)} • ${(pick.build.moves || []).map(esc).join(' / ')}
+                </div>
+                <div class="reason-list">
+                  ${pick.activeRoleHits.map((r) => `<span class="reason-chip">${esc(r.short)} (${esc(r.via)})</span>`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="reason-list">
+            ${assistant.bestDuo.combinedResists.map((t) => `<span class="reason-chip info">Resists ${esc(t)}</span>`).join('')}
+            ${assistant.bestDuo.combinedCovers.map((t) => `<span class="reason-chip info">New SE vs ${esc(t)}</span>`).join('')}
+            ${assistant.bestDuo.combinedThreats.map((t) => `<span class="reason-chip">Beats ${esc(t)}</span>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- Team Diagnosis Summary -->
     <div class="panel-card">
       <div class="panel-card-header">
         <div>
-          <div class="panel-card-title">Team Diagnosis &amp; Blind Spots</div>
+          <div class="panel-card-title">Current Gap Summary</div>
           <div class="panel-card-sub">
             Optimizing against: <strong>${recs.usingOpponent ? 'Your Active Opponent 6v6 Team' : 'VGC Meta Staples Pool'}</strong>
-            &bull; ${openSlots > 0 ? `<strong>${openSlots} open slot${openSlots > 1 ? 's' : ''}</strong> ready to draft!` : 'Full 6/6 team — showing top swap &amp; move upgrades.'}
           </div>
         </div>
       </div>
@@ -925,7 +1467,7 @@ function renderRecommendTab(panel, recs) {
           <div class="reason-list">
             ${recs.missingRoles.length
               ? recs.missingRoles.map((r) => `<span class="reason-chip warn">${esc(r.label.split(' (')[0])}</span>`).join('')
-              : `<span class="reason-chip">All core roles present!</span>`}
+              : `<span class="reason-chip">All 8 core roles present!</span>`}
           </div>
         </div>
         <div class="bring-box">
@@ -939,31 +1481,34 @@ function renderRecommendTab(panel, recs) {
       </div>
     </div>
 
-    <!-- Recommended Pokémon for Open Slots (or Swaps) -->
+    <!-- Top Single-Slot Tailored Picks from Draft Assistant -->
     <div class="panel-card">
       <div class="panel-card-header">
         <div>
-          <div class="panel-card-title">${openSlots > 0 ? `Recommended Pok&eacute;mon for Open Slot${openSlots > 1 ? 's' : ''}` : 'Top Roster Swap Candidates'}</div>
-          <div class="panel-card-sub">Ranked by how many of your actual blind spots, weaknesses, missing roles, and unanswered threats each pick patches.</div>
+          <div class="panel-card-title">${openSlots > 0 ? `Best Single-Slot Picks for Slot ${state.myTeam.findIndex((x) => !x) + 1}` : 'Top Role-Compression Swap Candidates'}</div>
+          <div class="panel-card-sub">Auto-tailored 4-move builds synthesized from real Gen 9 learnsets to compress as many of your missing roles &amp; gaps as possible.</div>
         </div>
       </div>
 
       <div class="rec-grid">
-        ${recs.slotRecs.length === 0
-          ? `<div class="empty-state">Your team already covers all current targets cleanly!</div>`
-          : recs.slotRecs.map((rec, idx) => {
-            const c = rec.candidate;
+        ${assistant.singlePicks.length === 0
+          ? `<div class="empty-state">Select at least one role or add Pok&eacute;mon to generate recommendations.</div>`
+          : assistant.singlePicks.map((pick, idx) => {
+            const c = pick.build;
             return `
               <div class="rec-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                   <div style="display:flex;align-items:center;gap:10px;">
                     ${renderSprite(c.speciesId, c.name, true)}
                     <div>
-                      <div style="font-weight:700;font-size:0.9rem;">${esc(c.name)}</div>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <span style="font-weight:700;font-size:0.9rem;">${esc(c.name)}</span>
+                        <span class="meta-origin-tag ${pick.isMeta ? '' : 'specialist'}">${pick.isMeta ? 'VGC Meta' : 'Dex Pick'}</span>
+                      </div>
                       <div class="type-row">${getActiveTypes(c).map(renderTypePill).join('')}</div>
                     </div>
                   </div>
-                  <span class="count-pill">+${rec.score} Fit</span>
+                  <span class="count-pill">+${pick.score} Fit</span>
                 </div>
 
                 <div class="slot-meta-line">
@@ -973,19 +1518,19 @@ function renderRecommendTab(panel, recs) {
                 </div>
 
                 <div style="font-size:0.73rem;color:var(--vgc-text-muted);">
-                  Moves: ${(c.moves || []).map(esc).join(' / ')}
+                  Tailored Moves: <strong>${(c.moves || []).map(esc).join(' / ')}</strong>
                 </div>
 
                 <div class="reason-list">
-                  ${rec.fixesThreats.map((t) => `<span class="reason-chip">Beats ${esc(t)}</span>`).join('')}
-                  ${rec.resistsTypes.map((t) => `<span class="reason-chip info">Resists ${esc(t)}</span>`).join('')}
-                  ${rec.coversTypes.map((t) => `<span class="reason-chip info">Hits ${esc(t)} SE</span>`).join('')}
-                  ${rec.addsRoles.map((t) => `<span class="reason-chip">Adds ${esc(t)}</span>`).join('')}
-                  ${rec.stacksWeak.map((t) => `<span class="reason-chip warn">Stacks ${esc(t)} weak</span>`).join('')}
+                  ${pick.activeRoleHits.map((r) => `<span class="reason-chip">✓ ${esc(r.short)} (${esc(r.via)})</span>`).join('')}
+                  ${pick.fixesThreats.map((t) => `<span class="reason-chip">Beats ${esc(t)}</span>`).join('')}
+                  ${pick.resistsTypes.map((t) => `<span class="reason-chip info">Resists ${esc(t)}</span>`).join('')}
+                  ${pick.coversTypes.map((t) => `<span class="reason-chip info">Hits ${esc(t)} SE</span>`).join('')}
+                  ${pick.stacksWeak.map((t) => `<span class="reason-chip warn">Stacks ${esc(t)} weak</span>`).join('')}
                 </div>
 
-                <button type="button" class="vgc-btn vgc-btn-primary vgc-btn-sm" data-add-rec-slot="${idx}" style="margin-top:auto;justify-content:center;">
-                  ${openSlots > 0 ? `+ Add to Slot ${state.myTeam.findIndex((x) => !x) + 1}` : 'Replace Slot 6'}
+                <button type="button" class="vgc-btn vgc-btn-primary vgc-btn-sm" data-add-asst-slot="${idx}" style="margin-top:auto;justify-content:center;">
+                  ${openSlots > 0 ? `+ Add Tailored Set to Slot ${state.myTeam.findIndex((x) => !x) + 1}` : 'Replace Slot 6'}
                 </button>
               </div>
             `;
@@ -1039,17 +1584,72 @@ function renderRecommendTab(panel, recs) {
     </div>
   `;
 
-  // Bind 1-click Add Recommended Pokémon
-  panel.querySelectorAll('[data-add-rec-slot]').forEach((btn) => {
+  // Bind Assistant filter controls
+  panel.querySelectorAll('[data-asst-dex]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const rec = recs.slotRecs[Number(btn.dataset.addRecSlot)];
-      if (!rec) return;
-      const emptyIdx = state.myTeam.findIndex((x) => !x);
-      const targetIdx = emptyIdx !== -1 ? emptyIdx : 5;
-      state.myTeam[targetIdx] = JSON.parse(JSON.stringify(rec.candidate));
+      state.assistant.includeFullDex = btn.dataset.asstDex === 'full';
       saveState();
       renderAll();
-      showToast(`Added ${rec.candidate.name} to Slot ${targetIdx + 1}`);
+    });
+  });
+
+  panel.querySelector('#asst-restricted')?.addEventListener('change', (e) => {
+    state.assistant.allowRestricted = e.target.checked;
+    saveState();
+    renderAll();
+  });
+
+  panel.querySelector('#asst-focus-missing')?.addEventListener('click', () => {
+    state.assistant.priorityRoles = null;
+    saveState();
+    renderAll();
+  });
+
+  panel.querySelector('#asst-focus-all')?.addEventListener('click', () => {
+    state.assistant.priorityRoles = ROLE_META.map((r) => r.key);
+    saveState();
+    renderAll();
+  });
+
+  panel.querySelectorAll('[data-asst-role]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.asstRole;
+      const cur = new Set(assistant.activePriorityRoles);
+      if (cur.has(key)) cur.delete(key);
+      else cur.add(key);
+      state.assistant.priorityRoles = Array.from(cur);
+      saveState();
+      renderAll();
+    });
+  });
+
+  // Bind 1-click Fill Both Open Slots (Duo)
+  panel.querySelector('#btn-apply-duo')?.addEventListener('click', () => {
+    if (!assistant.bestDuo) return;
+    const empties = [];
+    state.myTeam.forEach((m, i) => { if (!m) empties.push(i); });
+    if (empties.length >= 2) {
+      state.myTeam[empties[0]] = JSON.parse(JSON.stringify(assistant.bestDuo.pickA.build));
+      state.myTeam[empties[1]] = JSON.parse(JSON.stringify(assistant.bestDuo.pickB.build));
+      state.assistant.priorityRoles = null;
+      saveState();
+      renderAll();
+      showToast(`Added ${assistant.bestDuo.pickA.species.name} & ${assistant.bestDuo.pickB.species.name}!`);
+    }
+  });
+
+  // Bind 1-click Add Tailored Single Pick
+  panel.querySelectorAll('[data-add-asst-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pick = assistant.singlePicks[Number(btn.dataset.addAsstSlot)];
+      if (!pick) return;
+      const emptyIdx = state.myTeam.findIndex((x) => !x);
+      const targetIdx = emptyIdx !== -1 ? emptyIdx : 5;
+      state.myTeam[targetIdx] = JSON.parse(JSON.stringify(pick.build));
+      state.assistant.priorityRoles = null;
+      saveState();
+      renderAll();
+      showToast(`Added ${pick.species.name} (tailored set) to Slot ${targetIdx + 1}`);
     });
   });
 
@@ -1091,8 +1691,21 @@ function renderActiveTab() {
     metaFilter: state.metaFilter,
     doubles: state.doubles,
   });
+  const assistant = runDraftAssistant(state.myTeam, {
+    oppTeam: state.oppTeam,
+    priorityRoles: state.assistant.priorityRoles,
+    includeFullDex: state.assistant.includeFullDex,
+    allowRestricted: state.assistant.allowRestricted,
+    doubles: state.doubles,
+  });
 
   // Update tab badges
+  const casualBadge = document.getElementById('tab-badge-casual');
+  if (casualBadge) {
+    casualBadge.textContent = state.casual?.mode === 'double' ? '2v2' : '1v1';
+    casualBadge.className = 'tab-badge';
+  }
+
   const covIssues = coverage.defensive.filter((d) => d.severity !== 'ok').length + coverage.offensive.filter((o) => o.uncovered).length;
   const covBadge = document.getElementById('tab-badge-coverage');
   covBadge.textContent = myActive.length ? (covIssues ? `${covIssues} ${covIssues === 1 ? 'gap' : 'gaps'}` : 'Solid') : '';
@@ -1107,13 +1720,16 @@ function renderActiveTab() {
   metaBadge.className = `tab-badge ${metaBench.coverageScore >= 75 ? 'good' : metaBench.coverageScore >= 50 ? '' : 'warn'}`;
 
   const recBadge = document.getElementById('tab-badge-recommend');
-  recBadge.textContent = recs.slotRecs.length ? `${recs.slotRecs.length} picks` : '';
-  recBadge.className = 'tab-badge';
+  recBadge.textContent = assistant.openSlots > 0
+    ? `${assistant.openSlots} open`
+    : assistant.singlePicks.length ? `${assistant.singlePicks.length} picks` : '';
+  recBadge.className = `tab-badge ${assistant.openSlots > 0 ? 'good' : ''}`;
 
-  if (state.activeTab === 'coverage') renderCoverageTab(panel, coverage);
+  if (state.activeTab === 'casual') renderCasualTab(panel);
+  else if (state.activeTab === 'coverage') renderCoverageTab(panel, coverage);
   else if (state.activeTab === 'matchup') renderMatchupTab(panel);
   else if (state.activeTab === 'meta') renderMetaTab(panel, metaBench);
-  else if (state.activeTab === 'recommend') renderRecommendTab(panel, recs);
+  else if (state.activeTab === 'recommend') renderRecommendTab(panel, recs, assistant);
 }
 
 function renderAll() {
