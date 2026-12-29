@@ -1006,6 +1006,8 @@ body {
   text-transform: uppercase;
   padding: 2px 7px;
   border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-badge.unanswered { background: var(--vgc-red-soft); color: #ff99ab; }
@@ -1724,6 +1726,159 @@ body {
   color: #c9f6e2;
   margin-top: 10px;
 }
+
+/* Casual Foe Weakness Chart */
+.foe-weakness-box {
+  padding-top: 10px;
+  border-top: 1px solid var(--vgc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weak-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.weak-mult-tag {
+  min-width: 58px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.weak-mult-tag.m4 { background: rgba(255, 92, 119, 0.28); color: #ff8fa3; border: 1px solid rgba(255, 92, 119, 0.5); }
+.weak-mult-tag.m2 { background: rgba(255, 190, 79, 0.22); color: #ffd07a; border: 1px solid rgba(255, 190, 79, 0.4); }
+.weak-mult-tag.m05 { background: rgba(61, 220, 151, 0.14); color: #67dfa9; border: 1px solid rgba(61, 220, 151, 0.3); }
+.weak-mult-tag.m025 { background: rgba(61, 220, 151, 0.25); color: #8ff8c8; border: 1px solid rgba(61, 220, 151, 0.48); }
+.weak-mult-tag.m0 { background: rgba(74, 243, 255, 0.18); color: #8bf7ff; border: 1px solid rgba(74, 243, 255, 0.42); }
+
+/* Draft Assistant Mode Switch & Fine-Tune Cards */
+.assistant-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.finetune-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .finetune-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.finetune-card {
+  background: rgba(9, 14, 30, 0.86);
+  border: 1px solid var(--vgc-border);
+  border-radius: 13px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.finetune-card.has-upgrades {
+  border-color: rgba(74, 243, 255, 0.34);
+}
+
+.finetune-card.is-optimal {
+  border-color: rgba(61, 220, 151, 0.34);
+}
+
+.ft-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ft-spec-item {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--vgc-border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 0.74rem;
+}
+
+.ft-spec-item.changed {
+  border-color: rgba(74, 243, 255, 0.42);
+  background: rgba(74, 243, 255, 0.07);
+}
+
+.ft-spec-lbl {
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--vgc-text-muted);
+  margin-bottom: 2px;
+}
+
+.ft-old {
+  text-decoration: line-through;
+  color: var(--vgc-text-muted);
+  opacity: 0.75;
+  margin-right: 4px;
+}
+
+.ft-new {
+  color: #a8f8ff;
+  font-weight: 700;
+}
+
+.ft-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ft-move-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.76rem;
+}
+
+.ft-move-row.is-new {
+  background: rgba(61, 220, 151, 0.08);
+  border-color: rgba(61, 220, 151, 0.3);
+}
+
+.ft-tag {
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.ft-tag.new {
+  background: var(--vgc-green-soft);
+  color: #7ef2be;
+}
+
+.ft-tag.keep {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--vgc-text-muted);
+}
+
 
 
 

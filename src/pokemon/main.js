@@ -12,7 +12,7 @@ import {
   toId,
   TYPE_COLORS,
 } from './engine/dexIndex.js';
-import { getActiveTypes } from './engine/typeChart.js';
+import { getActiveTypes, getDefensiveProfile } from './engine/typeChart.js';
 import { evaluateMatchup, evaluateMove } from './engine/battleCalc.js';
 import { evaluateCatchBalls, getQuickCatchSummary } from './engine/catchCalc.js';
 import {
@@ -23,6 +23,7 @@ import {
 } from './engine/teamAnalyzer.js';
 import { evaluateCasualEncounter } from './engine/casualCalc.js';
 import { ROLE_META, runDraftAssistant } from './engine/draftAssistant.js';
+import { finetuneTeam } from './engine/teamFinetuner.js';
 import {
   SAMPLE_OPPONENT_TEAMS,
   SAMPLE_TEAMS,
@@ -103,9 +104,11 @@ function defaultCasualState() {
 
 function defaultAssistantState() {
   return {
+    mode: 'slots', // 'slots' | 'finetune'
     priorityRoles: null, // null = auto-track all currently missing roles
     includeFullDex: true,
     allowRestricted: false,
+    enforceItemClause: true,
   };
 }
 
@@ -778,6 +781,33 @@ function renderCasualTab(panel) {
               .join('')}
           </select>
         </div>
+
+        ${(() => {
+          const defProf = getDefensiveProfile({ speciesId: sp.id, types: type2 ? [type1, type2] : [type1], ability: foeSpec.ability });
+          const buckets = [
+            { cls: 'm4', label: '4× Weak', list: ALL_TYPES.filter((t) => defProf.multipliers[t] >= 4) },
+            { cls: 'm2', label: '2× Weak', list: ALL_TYPES.filter((t) => defProf.multipliers[t] >= 2 && defProf.multipliers[t] < 4) },
+            { cls: 'm05', label: '½× Resist', list: ALL_TYPES.filter((t) => defProf.multipliers[t] > 0.25 && defProf.multipliers[t] < 1) },
+            { cls: 'm025', label: '¼× Resist', list: ALL_TYPES.filter((t) => defProf.multipliers[t] > 0 && defProf.multipliers[t] <= 0.25) },
+            { cls: 'm0', label: '0× Immune', list: ALL_TYPES.filter((t) => defProf.multipliers[t] === 0) },
+          ].filter((b) => b.list.length > 0);
+          return `
+            <div class="foe-weakness-box">
+              <span class="field-label">Defensive Weakness Chart (Deals to ${esc(sp.name)})</span>
+              ${buckets.map((b) => `
+                <div class="weak-row">
+                  <span class="weak-mult-tag ${b.cls}">${b.label}</span>
+                  <div class="type-row" style="margin-top:0;">
+                    ${b.list.map((t) => {
+                      const reason = defProf.reasons[t]?.join(' • ');
+                      return `<span title="${esc(reason || `${t} deals ${b.label}`)}">${renderTypePill(t)}</span>`;
+                    }).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        })()}
       </div>
     `;
   };
@@ -1364,16 +1394,217 @@ function renderMetaTab(panel, metaBench) {
 }
 
 // =========================================================================
-// TAB 4: SMART DRAFT ASSISTANT & MOVE RECOMMENDER
+// TAB 4: SMART DRAFT ASSISTANT & TEAM FINE-TUNE MODE
 // =========================================================================
 function renderRecommendTab(panel, recs, assistant) {
   const myActive = state.myTeam.filter(Boolean);
   const openSlots = assistant.openSlots;
+  const activeMode = state.assistant.mode === 'finetune' ? 'finetune' : 'slots';
+
+  const modeSwitcherHtml = `
+    <div class="panel-card" style="padding:14px 18px;">
+      <div class="assistant-mode-bar">
+        <div>
+          <div class="panel-card-title">Draft Assistant Mode</div>
+          <div class="panel-card-sub">
+            ${activeMode === 'finetune'
+              ? 'Roster locked — optimizing every Pok\u00e9mon\u2019s moveset, held item, ability, Tera type, and EV spread together.'
+              : 'Drafting remaining slots — finding the highest role-compression Pok\u00e9mon to patch your team\u2019s gaps.'}
+          </div>
+        </div>
+        <div class="format-toggle" role="group" aria-label="Draft Assistant Mode">
+          <button type="button" class="fmt-btn ${activeMode === 'slots' ? 'active' : ''}" data-asst-mode="slots">➕ Fill Open Slots</button>
+          <button type="button" class="fmt-btn ${activeMode === 'finetune' ? 'active' : ''}" data-asst-mode="finetune">🔧 Fine-Tune Current Team</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (activeMode === 'finetune') {
+    const ft = finetuneTeam(state.myTeam, {
+      enforceItemClause: state.assistant.enforceItemClause !== false,
+      doubles: state.doubles,
+    });
+
+    panel.innerHTML = `
+      ${modeSwitcherHtml}
+
+      ${!ft.entries.length ? `
+        <div class="panel-card empty-state">Add Pok&eacute;mon to <strong>Your Team</strong> above to fine-tune their optimal movesets, items, abilities, Tera types, and spreads.</div>
+      ` : `
+        <div class="assistant-banner">
+          <div class="panel-card-header" style="margin-bottom:0;">
+            <div>
+              <div class="panel-card-title">🔧 Locked-Roster Fine-Tune Plan (${ft.entries.length} Pok&eacute;mon)</div>
+              <div class="panel-card-sub">
+                VGC Roles: <strong>${ft.beforeStats.rolesOk}/${ft.beforeStats.rolesTotal}</strong> &rarr;
+                <strong style="color:var(--vgc-green);">${ft.afterStats.rolesOk}/${ft.afterStats.rolesTotal}</strong>
+                &bull; Offensive SE Coverage: <strong>${ft.beforeStats.offCovered}/18</strong> &rarr;
+                <strong style="color:var(--vgc-green);">${ft.afterStats.offCovered}/18</strong>
+                &bull; <strong>${ft.changedCount}/${ft.entries.length}</strong> builds have suggested upgrades.
+              </div>
+            </div>
+            <div class="vgc-toolbar">
+              <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;cursor:pointer;">
+                <input type="checkbox" id="ft-item-clause" ${state.assistant.enforceItemClause !== false ? 'checked' : ''}>
+                <span>VGC Item Clause (No Dupes)</span>
+              </label>
+              ${ft.changedCount > 0 ? `
+                <button type="button" id="btn-ft-apply-all" class="vgc-btn vgc-btn-primary vgc-btn-sm">
+                  ✨ Apply All ${ft.changedCount} Optimal Builds
+                </button>
+              ` : `<span class="status-badge covered">All Builds Optimal ✓</span>`}
+            </div>
+          </div>
+        </div>
+
+        <div class="finetune-grid">
+          ${ft.entries.map((entry, idx) => {
+            const cur = entry.currentBuild;
+            const rec = entry.recommendedBuild;
+            const isShiny = Boolean(state.shinyView || cur.shiny);
+            const abChanged = toId(cur.ability) !== toId(rec.ability);
+            const itemChanged = toId(cur.item) !== toId(rec.item);
+            const teraChanged = toId(cur.teraType) !== toId(rec.teraType);
+            const natChanged = toId(cur.nature) !== toId(rec.nature);
+
+            return `
+              <div class="finetune-card ${entry.isOptimal ? 'is-optimal' : 'has-upgrades'}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${renderSprite(entry.species.id, entry.species.name, false, isShiny)}
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;font-size:0.94rem;">Slot ${entry.rawIndex + 1} &bull; ${esc(entry.species.name)}</div>
+                      <div class="type-row">${entry.species.types.map(renderTypePill).join('')}</div>
+                    </div>
+                  </div>
+                  <span class="status-badge ${entry.isOptimal ? 'covered' : 'shaky'}">
+                    ${entry.isOptimal ? 'Optimal ✓' : `${entry.changes.length} ${entry.changes.length === 1 ? 'Upgrade' : 'Upgrades'}`}
+                  </span>
+                </div>
+
+                <div class="ft-spec-grid">
+                  <div class="ft-spec-item ${abChanged ? 'changed' : ''}">
+                    <div class="ft-spec-lbl">Ability</div>
+                    ${abChanged
+                      ? `<span class="ft-old">${esc(cur.ability || 'None')}</span><span class="ft-new">&rarr; ${esc(rec.ability)}</span>`
+                      : `<strong>${esc(rec.ability)}</strong> <span style="color:var(--vgc-green);">✓</span>`}
+                  </div>
+                  <div class="ft-spec-item ${itemChanged ? 'changed' : ''}" title="${esc(entry.optItemObj.reason)}">
+                    <div class="ft-spec-lbl">Held Item</div>
+                    ${itemChanged
+                      ? `<span class="ft-old">${esc(cur.item || 'None')}</span><span class="ft-new">&rarr; ${esc(rec.item)}</span>`
+                      : `<strong>${esc(rec.item)}</strong> <span style="color:var(--vgc-green);">✓</span>`}
+                    <div style="font-size:0.66rem;color:var(--vgc-text-muted);margin-top:2px;">${esc(entry.optItemObj.reason)}</div>
+                  </div>
+                  <div class="ft-spec-item ${teraChanged ? 'changed' : ''}" title="${esc(entry.optTeraObj.reason)}">
+                    <div class="ft-spec-lbl">Tera Type</div>
+                    ${teraChanged
+                      ? `<span class="ft-old">${esc(cur.teraType || 'None')}</span><span class="ft-new">&rarr; ${esc(rec.teraType)}</span>`
+                      : `<strong>${esc(rec.teraType)}</strong> <span style="color:var(--vgc-green);">✓</span>`}
+                    <div style="font-size:0.66rem;color:var(--vgc-text-muted);margin-top:2px;">${esc(entry.optTeraObj.reason)}</div>
+                  </div>
+                  <div class="ft-spec-item ${natChanged ? 'changed' : ''}">
+                    <div class="ft-spec-lbl">Nature &amp; Spread</div>
+                    ${natChanged
+                      ? `<span class="ft-old">${esc(cur.nature || 'Neutral')}</span><span class="ft-new">&rarr; ${esc(entry.optPreset.nature)}</span>`
+                      : `<strong>${esc(entry.optPreset.nature)}</strong> <span style="color:var(--vgc-green);">✓</span>`}
+                    <div style="font-size:0.66rem;color:var(--vgc-text-muted);margin-top:2px;">${esc(entry.optPreset.label)}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="field-label" style="margin-bottom:6px;">Recommended 4-Move Set</div>
+                  <div class="ft-move-list">
+                    ${entry.moveDiffs.map((md) => {
+                      const mv = getMove(md.name);
+                      return `
+                        <div class="ft-move-row ${md.isNew ? 'is-new' : ''}">
+                          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                            ${mv ? renderTypePill(mv.type) : ''}
+                            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(md.name)}</strong>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                            <span style="font-size:0.68rem;color:var(--vgc-text-muted);">${esc(md.tag)}</span>
+                            <span class="ft-tag ${md.isNew ? 'new' : 'keep'}">${md.isNew ? 'New' : 'Keep'}</span>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:8px;margin-top:auto;">
+                  <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-ft-moves-only="${idx}" style="flex:1;justify-content:center;">
+                    Apply Moves Only
+                  </button>
+                  <button type="button" class="vgc-btn vgc-btn-primary vgc-btn-sm" data-ft-full="${idx}" style="flex:1;justify-content:center;" ${entry.isOptimal ? 'disabled' : ''}>
+                    ${entry.isOptimal ? 'Already Optimal ✓' : 'Apply Full Build'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    // Bind mode toggle & Fine-Tune actions
+    panel.querySelectorAll('[data-asst-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.assistant.mode = btn.dataset.asstMode;
+        saveState();
+        renderAll();
+      });
+    });
+
+    panel.querySelector('#ft-item-clause')?.addEventListener('change', (e) => {
+      state.assistant.enforceItemClause = e.target.checked;
+      saveState();
+      renderActiveTab();
+    });
+
+    panel.querySelector('#btn-ft-apply-all')?.addEventListener('click', () => {
+      for (const e of ft.entries) {
+        state.myTeam[e.rawIndex] = JSON.parse(JSON.stringify(e.recommendedBuild));
+      }
+      saveState();
+      renderAll();
+      showToast(`Applied optimal builds to all ${ft.entries.length} Pok\u00e9mon!`);
+    });
+
+    panel.querySelectorAll('[data-ft-full]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = ft.entries[Number(btn.dataset.ftFull)];
+        if (!entry) return;
+        state.myTeam[entry.rawIndex] = JSON.parse(JSON.stringify(entry.recommendedBuild));
+        saveState();
+        renderAll();
+        showToast(`Applied optimal build to ${entry.species.name}`);
+      });
+    });
+
+    panel.querySelectorAll('[data-ft-moves-only]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = ft.entries[Number(btn.dataset.ftMovesOnly)];
+        if (!entry) return;
+        state.myTeam[entry.rawIndex].moves = [...entry.recommendedBuild.moves];
+        saveState();
+        renderAll();
+        showToast(`Updated ${entry.species.name}\u2019s 4-move set`);
+      });
+    });
+
+    return;
+  }
+
   const activeRoleSet = new Set(assistant.activePriorityRoles);
   const missingRoleSet = new Set(assistant.missingRoleKeys);
   const topPick = assistant.singlePicks[0] || null;
 
   panel.innerHTML = `
+    ${modeSwitcherHtml}
+
     <!-- Interactive Smart Draft Assistant -->
     <div class="assistant-banner">
       <div class="panel-card-header" style="margin-bottom:0;">
@@ -1643,7 +1874,15 @@ function renderRecommendTab(panel, recs, assistant) {
     </div>
   `;
 
-  // Bind Assistant filter controls
+  // Bind Assistant mode switch & filter controls
+  panel.querySelectorAll('[data-asst-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.assistant.mode = btn.dataset.asstMode;
+      saveState();
+      renderAll();
+    });
+  });
+
   panel.querySelectorAll('[data-asst-dex]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.assistant.includeFullDex = btn.dataset.asstDex === 'full';
