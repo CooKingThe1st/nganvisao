@@ -31,13 +31,16 @@ import {
 } from './data/vgcMeta.js';
 import {
   esc,
+  openCloudSyncModal,
   openMatchupBreakdownModal,
   openPasteModal,
+  openShareQrModal,
   openSlotEditorModal,
   renderDualSprite,
   renderSprite,
   renderTypePill,
 } from './ui/modals.js';
+import { decodeShareToken } from './engine/teamShare.js';
 
 // Mount shared Entry Nexus left rail
 initHubSidebar({ activeAppId: 'pokemon' });
@@ -2520,6 +2523,51 @@ document.getElementById('sample-team-select').addEventListener('change', (e) => 
   showToast(`Loaded: ${SAMPLE_TEAMS[key].name}`);
 });
 
+function applySharedPayload(decoded, sourceLabel = 'share link') {
+  if (!decoded || !Array.isArray(decoded.myTeam)) return;
+  state.myTeam = padToSix(decoded.myTeam);
+  if (Array.isArray(decoded.oppTeam)) {
+    state.oppTeam = padToSix(decoded.oppTeam);
+  }
+  if (decoded.doubles !== undefined) state.doubles = Boolean(decoded.doubles);
+  if (decoded.shinyView !== undefined) state.shinyView = Boolean(decoded.shinyView);
+  saveState();
+  renderAll();
+  const cnt = state.myTeam.filter(Boolean).length;
+  showToast(`Loaded ${cnt} Pok\u00e9mon from ${sourceLabel}!`);
+}
+
+document.getElementById('btn-share-qr')?.addEventListener('click', () => {
+  openShareQrModal(modalRoot, {
+    myTeam: state.myTeam,
+    oppTeam: state.oppTeam,
+    doubles: state.doubles,
+    shinyView: state.shinyView,
+    onLoadDecoded: (decoded) => applySharedPayload(decoded, 'shared link'),
+  });
+});
+
+document.getElementById('btn-cloud-sync')?.addEventListener('click', () => {
+  openCloudSyncModal(modalRoot, {
+    myTeam: state.myTeam,
+    oppTeam: state.oppTeam,
+    doubles: state.doubles,
+    shinyView: state.shinyView,
+    onToast: (msg) => showToast(msg),
+    onLoadCloudSlot: (slot) => {
+      state.myTeam = padToSix(slot.myTeam || []);
+      if (Array.isArray(slot.oppTeam) && slot.oppTeam.some(Boolean)) {
+        state.oppTeam = padToSix(slot.oppTeam);
+      }
+      if (slot.doubles !== undefined) state.doubles = Boolean(slot.doubles);
+      if (slot.shinyView !== undefined) state.shinyView = Boolean(slot.shinyView);
+      saveState();
+      renderAll();
+      showToast(`☁️ Loaded "${slot.name}" from cloud!`);
+    },
+  });
+});
+
 document.getElementById('btn-import-my').addEventListener('click', () => {
   openPasteModal(modalRoot, {
     mode: 'import',
@@ -2545,5 +2593,25 @@ document.getElementById('btn-clear-my').addEventListener('click', () => {
   showToast('Cleared Your Team');
 });
 
+async function tryLoadFromUrlHash() {
+  const raw = window.location.hash || window.location.search;
+  if (!raw || !raw.includes('team=')) return;
+  try {
+    const decoded = await decodeShareToken(raw);
+    if (decoded) {
+      applySharedPayload(decoded, 'QR / share link');
+      // Clean hash so refreshes preserve local edits
+      if (window.history?.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }
+  } catch {
+    showToast('Could not decode shared team link.');
+  }
+}
+
+window.addEventListener('hashchange', tryLoadFromUrlHash);
+
 // Initial Boot
 renderAll();
+tryLoadFromUrlHash();

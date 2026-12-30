@@ -3,4 +3,5 @@ dist/
 .wrangler/
 .DS_Store
 *.local
+.vgc-cloud-vault*.json
 scratch_*

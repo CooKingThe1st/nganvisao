@@ -16,6 +16,8 @@ import { calcStats } from '../engine/battleCalc.js';
 import { getQuickCatchSummary } from '../engine/catchCalc.js';
 import { exportShowdownPaste, parseShowdownPaste } from '../engine/showdownPaste.js';
 import { getActiveTypes } from '../engine/typeChart.js';
+import { buildShareUrl, decodeShareToken, generateQrSvg } from '../engine/teamShare.js';
+import { deleteCloudSlot, fetchCloudVault, saveCloudSlot } from '../engine/cloudSync.js';
 
 export function esc(str) {
   return String(str ?? '')
@@ -532,3 +534,413 @@ export function openMatchupBreakdownModal(root, matchup) {
   root.querySelector('#mu-close').addEventListener('click', close);
   root.querySelector('#mu-done').addEventListener('click', close);
 }
+
+/**
+ * Shareable Link & Local QR Code Modal (bakes team into URL hash for zero-server device transfer).
+ */
+export function openShareQrModal(root, { myTeam, oppTeam, doubles, shinyView, onLoadDecoded }) {
+  let includeOpp = false;
+  let currentUrl = '';
+  let currentSvg = '';
+
+  const close = () => closeModal(root);
+
+  const render = async () => {
+    const myCount = (myTeam || []).filter(Boolean).length;
+    const oppCount = (oppTeam || []).filter(Boolean).length;
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="qr-backdrop">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-label="Share Team via Link or QR Code" style="max-width:680px;">
+          <div class="modal-header">
+            <h3>📱 Share Team Link &amp; QR Code</h3>
+            <button type="button" class="modal-close" id="qr-close">&times;</button>
+          </div>
+
+          <div class="qr-layout">
+            <div class="qr-frame" id="qr-svg-host">
+              <span style="color:#334;font-size:0.78rem;">Generating QR...</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;min-width:0;">
+              <div style="font-size:0.84rem;color:var(--vgc-text);">
+                Scan this QR code on your phone or open the link on another device &mdash; your entire team is compressed right inside the URL (no account or cache required).
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <span class="count-pill">${myCount} Team Pok&eacute;mon</span>
+                ${oppCount > 0 ? `
+                  <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;cursor:pointer;">
+                    <input type="checkbox" id="qr-include-opp" ${includeOpp ? 'checked' : ''}>
+                    <span>Include Opponent Team (${oppCount})</span>
+                  </label>
+                ` : ''}
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="qr-url-input">Baked Share Link <span id="qr-len-meta" style="font-weight:500;opacity:0.75;"></span></label>
+                <input type="text" id="qr-url-input" class="vgc-input" readonly value="Generating...">
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" id="qr-copy-btn" class="vgc-btn vgc-btn-primary">Copy Link</button>
+                <button type="button" id="qr-dl-btn" class="vgc-btn vgc-btn-secondary">Download QR (SVG)</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--vgc-border);">
+            <div class="field-label" style="margin-bottom:6px;">Or Paste a Shared Team Link to Load Here</div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="qr-paste-in" class="vgc-input" style="flex:1;" placeholder="Paste https://nganvisao.space/pokemon/#team=... here">
+              <button type="button" id="qr-load-btn" class="vgc-btn vgc-btn-cyan">Load Link</button>
+            </div>
+            <div id="qr-load-err" style="font-size:0.74rem;color:#ff99ab;margin-top:5px;"></div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="vgc-btn vgc-btn-secondary" id="qr-done">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    root.querySelector('#qr-backdrop').addEventListener('click', (e) => { if (e.target.id === 'qr-backdrop') close(); });
+    root.querySelector('#qr-close').addEventListener('click', close);
+    root.querySelector('#qr-done').addEventListener('click', close);
+
+    root.querySelector('#qr-include-opp')?.addEventListener('change', (e) => {
+      includeOpp = e.target.checked;
+      updateQr();
+    });
+
+    root.querySelector('#qr-copy-btn').addEventListener('click', async () => {
+      if (!currentUrl) return;
+      try {
+        await navigator.clipboard.writeText(currentUrl);
+      } catch {
+        const inp = root.querySelector('#qr-url-input');
+        inp.select();
+        document.execCommand('copy');
+      }
+      const btn = root.querySelector('#qr-copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { if (btn) btn.textContent = 'Copy Link'; }, 1800);
+    });
+
+    root.querySelector('#qr-dl-btn').addEventListener('click', () => {
+      if (!currentSvg) return;
+      const blob = new Blob([currentSvg], { type: 'image/svg+xml' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'vgc-team-qr.svg';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    root.querySelector('#qr-load-btn').addEventListener('click', async () => {
+      const raw = root.querySelector('#qr-paste-in').value.trim();
+      const errEl = root.querySelector('#qr-load-err');
+      errEl.textContent = '';
+      try {
+        const decoded = await decodeShareToken(raw);
+        if (!decoded) {
+          errEl.textContent = 'Could not find a valid #team= payload in that link.';
+          return;
+        }
+        onLoadDecoded(decoded);
+        close();
+      } catch {
+        errEl.textContent = 'Failed to decode that share link — it may be truncated or corrupted.';
+      }
+    });
+
+    await updateQr();
+  };
+
+  const updateQr = async () => {
+    const host = root.querySelector('#qr-svg-host');
+    const urlInp = root.querySelector('#qr-url-input');
+    const lenMeta = root.querySelector('#qr-len-meta');
+    if (!host || !urlInp) return;
+
+    currentUrl = await buildShareUrl({ myTeam, oppTeam, doubles, shinyView, includeOpp });
+    currentSvg = await generateQrSvg(currentUrl);
+    host.innerHTML = currentSvg;
+    urlInp.value = currentUrl;
+    if (lenMeta) lenMeta.textContent = `(${currentUrl.length} chars)`;
+  };
+
+  render();
+}
+
+/**
+ * Admin Passcode Cloud Sync Vault Modal (Cloudflare Pages KV + local dev fallback).
+ */
+const PASSCODE_STORAGE_KEY = 'entry_nexus_vgc_admin_pass';
+
+export function openCloudSyncModal(root, { myTeam, oppTeam, doubles, shinyView, onLoadCloudSlot, onToast }) {
+  let passcode = localStorage.getItem(PASSCODE_STORAGE_KEY) || '';
+  let rememberPass = Boolean(passcode);
+  let unlocked = false;
+  let loading = false;
+  let storageType = '';
+  let slots = [];
+  let errorMsg = '';
+  let kvNotBound = false;
+  let saveName = 'My VGC Team';
+
+  const close = () => closeModal(root);
+
+  const tryUnlock = async (enteredPass, saveRemember) => {
+    loading = true;
+    errorMsg = '';
+    kvNotBound = false;
+    render();
+    try {
+      const data = await fetchCloudVault(enteredPass);
+      passcode = enteredPass;
+      unlocked = true;
+      storageType = data.storage || 'cloud';
+      slots = data.slots || [];
+      if (saveRemember) localStorage.setItem(PASSCODE_STORAGE_KEY, enteredPass);
+      else localStorage.removeItem(PASSCODE_STORAGE_KEY);
+    } catch (err) {
+      unlocked = false;
+      if (err.code === 'KV_NOT_BOUND') {
+        kvNotBound = true;
+        errorMsg = err.message;
+      } else {
+        errorMsg = err.message || 'Invalid admin passcode.';
+      }
+    } finally {
+      loading = false;
+      render();
+    }
+  };
+
+  const render = () => {
+    const myCount = (myTeam || []).filter(Boolean).length;
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="cloud-backdrop">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-label="Admin Cloud Sync Vault" style="max-width:680px;">
+          <div class="modal-header">
+            <h3>☁️ Admin Cloud Team Vault</h3>
+            <button type="button" class="modal-close" id="cloud-close">&times;</button>
+          </div>
+
+          ${!unlocked ? `
+            <p style="font-size:0.84rem;color:var(--vgc-text-muted);margin-bottom:14px;">
+              Enter your admin passcode to save or load your personal VGC teams from cloud storage across any device.
+            </p>
+
+            <form id="cloud-login-form" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="field-group">
+                <label class="field-label" for="cloud-pass-input">Admin Passcode</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="password" id="cloud-pass-input" class="vgc-input" style="flex:1;" value="${esc(passcode)}" placeholder="Enter admin passcode..." autocomplete="current-password">
+                  <button type="submit" class="vgc-btn vgc-btn-primary" ${loading ? 'disabled' : ''}>
+                    ${loading ? 'Unlocking...' : 'Unlock Vault'}
+                  </button>
+                </div>
+              </div>
+
+              <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--vgc-text-muted);cursor:pointer;">
+                <input type="checkbox" id="cloud-remember" ${rememberPass ? 'checked' : ''}>
+                <span>Remember passcode on this device</span>
+              </label>
+            </form>
+
+            ${errorMsg && !kvNotBound ? `<div class="cloud-error-box">${esc(errorMsg)}</div>` : ''}
+
+            ${kvNotBound ? `
+              <div class="cloud-setup-box">
+                <strong>Passcode verified!</strong> One quick 30-second Cloudflare Pages setup is needed to enable persistent cloud storage:
+                <ol>
+                  <li>In <strong>Cloudflare Dashboard</strong> &rarr; <em>Storage &amp; Databases &rarr; KV</em>, click <strong>Create namespace</strong> named <code>VGC_TEAMS_KV</code>.</li>
+                  <li>Open your <strong>nganvisao</strong> Pages project &rarr; <em>Settings &rarr; Bindings &rarr; Add &rarr; KV namespace</em> with Variable name <code>VGC_TEAMS_KV</code>.</li>
+                  <li>Trigger a redeploy (or push any commit) and Cloud Sync will work across all your devices!</li>
+                </ol>
+              </div>
+            ` : ''}
+          ` : `
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="status-badge covered">Vault Unlocked</span>
+                <span class="meta-chip">${storageType === 'cloudflare-kv' ? 'Cloudflare KV Cloud' : 'Local Dev Vault'}</span>
+                <span style="font-size:0.74rem;color:var(--vgc-text-muted);">${slots.length} / 12 saved</span>
+              </div>
+              <button type="button" id="cloud-lock-btn" class="vgc-btn vgc-btn-ghost vgc-btn-sm">Lock / Forget Passcode</button>
+            </div>
+
+            <!-- Save Current Team -->
+            <div style="padding:12px;border-radius:11px;background:rgba(74,243,255,0.06);border:1px solid rgba(74,243,255,0.24);">
+              <div class="field-label" style="margin-bottom:6px;">Save Current Team (${myCount} Pok&eacute;mon + Opponent) to Cloud</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <input type="text" id="cloud-save-name" class="vgc-input" style="flex:1;min-width:180px;" value="${esc(saveName)}" placeholder="Team name (e.g. Main VGC Core, ROM Hack)...">
+                <button type="button" id="cloud-save-btn" class="vgc-btn vgc-btn-primary" ${loading ? 'disabled' : ''}>
+                  ${loading ? 'Saving...' : '☁️ Save to Cloud'}
+                </button>
+              </div>
+            </div>
+
+            ${errorMsg ? `<div class="cloud-error-box">${esc(errorMsg)}</div>` : ''}
+
+            <!-- Saved Cloud Slots -->
+            <div style="margin-top:14px;">
+              <div class="field-label">Saved Cloud Teams</div>
+              ${slots.length === 0 ? `
+                <div class="empty-state" style="padding:22px 12px;">No teams saved in your cloud vault yet. Save your current team above!</div>
+              ` : `
+                <div class="cloud-slot-list">
+                  ${slots.map((slot, idx) => {
+                    const mons = (slot.myTeam || []).filter(Boolean);
+                    const dateStr = slot.updatedAt ? new Date(slot.updatedAt).toLocaleString() : '';
+                    return `
+                      <div class="cloud-slot-row">
+                        <div style="min-width:0;flex:1;">
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="font-size:0.88rem;">${esc(slot.name)}</strong>
+                            <span class="meta-chip">${mons.length} Pok&eacute;mon</span>
+                            ${slot.shinyView ? `<span class="meta-chip" style="color:#ffe294;">✨ Shiny</span>` : ''}
+                          </div>
+                          <div style="font-size:0.68rem;color:var(--vgc-text-muted);margin-top:2px;">Saved ${esc(dateStr)}</div>
+                          <div class="cloud-mini-sprites">
+                            ${mons.map((m) => renderSprite(m.speciesId, m.name, true, Boolean(slot.shinyView || m.shiny))).join('')}
+                          </div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                          <button type="button" class="vgc-btn vgc-btn-primary vgc-btn-sm" data-cloud-load="${idx}">Load</button>
+                          <button type="button" class="vgc-btn vgc-btn-secondary vgc-btn-sm" data-cloud-overwrite="${idx}" title="Overwrite with your current team">Update</button>
+                          <button type="button" class="vgc-btn vgc-btn-ghost vgc-btn-sm" data-cloud-delete="${idx}" title="Delete cloud slot">&times;</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          `}
+
+          <div class="modal-footer">
+            <button type="button" class="vgc-btn vgc-btn-secondary" id="cloud-done">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    root.querySelector('#cloud-backdrop').addEventListener('click', (e) => { if (e.target.id === 'cloud-backdrop') close(); });
+    root.querySelector('#cloud-close').addEventListener('click', close);
+    root.querySelector('#cloud-done').addEventListener('click', close);
+
+    if (!unlocked) {
+      const form = root.querySelector('#cloud-login-form');
+      const passInp = root.querySelector('#cloud-pass-input');
+      const remChk = root.querySelector('#cloud-remember');
+      setTimeout(() => passInp?.focus(), 20);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        rememberPass = remChk.checked;
+        tryUnlock(passInp.value.trim(), rememberPass);
+      });
+    } else {
+      root.querySelector('#cloud-lock-btn').addEventListener('click', () => {
+        localStorage.removeItem(PASSCODE_STORAGE_KEY);
+        passcode = '';
+        unlocked = false;
+        rememberPass = false;
+        slots = [];
+        render();
+      });
+
+      const nameInp = root.querySelector('#cloud-save-name');
+      nameInp.addEventListener('input', (e) => { saveName = e.target.value; });
+
+      root.querySelector('#cloud-save-btn').addEventListener('click', async () => {
+        loading = true;
+        errorMsg = '';
+        render();
+        try {
+          const res = await saveCloudSlot(passcode, {
+            name: saveName.trim() || 'My VGC Team',
+            myTeam,
+            oppTeam,
+            doubles,
+            shinyView,
+          });
+          slots = res.slots || [];
+          onToast?.(`☁️ Saved "${res.savedSlot?.name || saveName}" to cloud!`);
+        } catch (err) {
+          errorMsg = err.message;
+        } finally {
+          loading = false;
+          render();
+        }
+      });
+
+      root.querySelectorAll('[data-cloud-load]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slot = slots[Number(btn.dataset.cloudLoad)];
+          if (!slot) return;
+          onLoadCloudSlot(slot);
+          close();
+        });
+      });
+
+      root.querySelectorAll('[data-cloud-overwrite]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const slot = slots[Number(btn.dataset.cloudOverwrite)];
+          if (!slot) return;
+          loading = true;
+          errorMsg = '';
+          render();
+          try {
+            const res = await saveCloudSlot(passcode, {
+              slotId: slot.id,
+              name: slot.name,
+              myTeam,
+              oppTeam,
+              doubles,
+              shinyView,
+            });
+            slots = res.slots || [];
+            onToast?.(`☁️ Updated "${slot.name}" in cloud!`);
+          } catch (err) {
+            errorMsg = err.message;
+          } finally {
+            loading = false;
+            render();
+          }
+        });
+      });
+
+      root.querySelectorAll('[data-cloud-delete]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const slot = slots[Number(btn.dataset.cloudDelete)];
+          if (!slot) return;
+          loading = true;
+          errorMsg = '';
+          render();
+          try {
+            const res = await deleteCloudSlot(passcode, slot.id);
+            slots = res.slots || [];
+            onToast?.(`Deleted "${slot.name}" from cloud`);
+          } catch (err) {
+            errorMsg = err.message;
+          } finally {
+            loading = false;
+            render();
+          }
+        });
+      });
+    }
+  };
+
+  if (passcode) {
+    tryUnlock(passcode, true);
+  } else {
+    render();
+  }
+}
+
